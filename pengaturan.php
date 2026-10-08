@@ -1,0 +1,37 @@
+<?php
+// Pengaturan umum (hanya Superadmin)
+require_once __DIR__ . '/inc/auth.php';
+$me = require_login();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    set_pengaturan('siswa_default', (string)(int)parse_num($_POST['siswa_default'] ?? ''));
+    set_pengaturan('sinkron_otomatis', isset($_POST['sinkron_otomatis']) ? '1' : '0');
+    log_act('Ubah pengaturan');
+    flash('Pengaturan tersimpan.');
+    redirect('pengaturan.php');
+}
+$skStatus = !sk_aktif() ? ['Belum diatur', 'muted'] : (sk_db() ? ['Tersambung ke database ' . SK_DB_NAME, 'ok'] : ['Gagal tersambung', 'bad']);
+$title = 'Pengaturan';
+require __DIR__ . '/inc/header.php';
+?>
+<div class="page-head"><h1>Pengaturan</h1><p>Identitas laporan & koneksi database diatur di file <code>config.php</code>.</p></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card"><div class="card-body">
+    <form method="post"><?= csrf_field() ?>
+      <div class="mb-3"><label class="form-label">Jumlah siswa default</label><input name="siswa_default" class="form-control num-in" value="<?= e(pengaturan('siswa_default')) ?>"><div class="form-text">Dipakai untuk biaya per siswa bila jumlah siswa bulan tersebut belum diisi di Rekap.</div></div>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="sinkron_otomatis" id="so"<?= pengaturan('sinkron_otomatis', '1') === '1' ? ' checked' : '' ?>><label class="form-check-label" for="so">Tarik data SIKENDALI otomatis saat laporan dibuka</label></div>
+      <button class="btn btn-primary">Simpan</button>
+    </form>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-body">
+    <div class="card-title-row"><h2>Informasi</h2></div>
+    <table class="table table-sm mb-0">
+      <tr><td class="text-body-secondary">Aplikasi</td><td><?= e(APP_NAME . ' – ' . APP_TAGLINE) ?></td></tr>
+      <tr><td class="text-body-secondary">Lembaga</td><td><?= e(APP_COMPANY) ?></td></tr>
+      <tr><td class="text-body-secondary">Judul laporan</td><td><?= e(APP_UNIT) ?></td></tr>
+      <tr><td class="text-body-secondary">SIKENDALI</td><td><span class="status <?= $skStatus[1] ?>"><?= e($skStatus[0]) ?></span></td></tr>
+      <tr><td class="text-body-secondary">PHP</td><td><?= e(PHP_VERSION) ?></td></tr>
+    </table>
+  </div></div></div>
+</div>
+<?php require __DIR__ . '/inc/footer.php';

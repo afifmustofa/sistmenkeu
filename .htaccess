@@ -1,0 +1,18 @@
+Options -Indexes
+DirectoryIndex index.php
+
+# Lindungi file database/instalasi dari unduhan langsung
+<FilesMatch "\.(sql|md|sqlite)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Batas unggah nota (sesuaikan bila hosting mengizinkan)
+<IfModule mod_php.c>
+  php_value upload_max_filesize 8M
+  php_value post_max_size 10M
+</IfModule>

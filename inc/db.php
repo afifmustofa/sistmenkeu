@@ -1,0 +1,48 @@
+<?php
+if (!is_file(__DIR__ . '/../config.php')) {
+    http_response_code(500);
+    exit('File config.php belum ada. Salin config.example.php menjadi config.php lalu isi data database.');
+}
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/skema.php';
+set_exception_handler('skema_halaman_galat');
+
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+    $pdo->exec("SET time_zone = '+07:00'");
+    skema_pastikan($pdo);
+    return $pdo;
+}
+
+function q(string $sql, array $p = []): PDOStatement { $st = db()->prepare($sql); $st->execute($p); return $st; }
+function row(string $sql, array $p = []): ?array { $r = q($sql, $p)->fetch(); return $r ?: null; }
+function rows(string $sql, array $p = []): array { return q($sql, $p)->fetchAll(); }
+function val(string $sql, array $p = []) { $v = q($sql, $p)->fetchColumn(); return $v === false ? null : $v; }
+
+/** Koneksi baca-saja ke database SIKENDALI. null bila belum diatur / gagal. */
+function sk_db(): ?PDO {
+    static $pdo = false;
+    if ($pdo !== false) return $pdo;
+    $pdo = null;
+    if (!defined('SK_DB_NAME') || SK_DB_NAME === '') return null;
+    try {
+        $pdo = new PDO('mysql:host=' . SK_DB_HOST . ';dbname=' . SK_DB_NAME . ';charset=utf8mb4', SK_DB_USER, SK_DB_PASS, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => 5,
+        ]);
+    } catch (PDOException $e) {
+        $GLOBALS['sk_galat'] = $e->getMessage();
+        error_log('[SIKOPS] Gagal tersambung ke SIKENDALI: ' . $e->getMessage());
+        $pdo = null;
+    }
+    return $pdo;
+}
+function sk_rows(string $sql, array $p = []): array { $st = sk_db()->prepare($sql); $st->execute($p); return $st->fetchAll(); }

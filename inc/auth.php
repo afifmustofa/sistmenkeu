@@ -1,0 +1,77 @@
+<?php
+require_once __DIR__ . '/helpers.php';
+
+/**
+ * Peta akses halaman. Superadmin (admin) bisa membuka semua.
+ * Pimpinan hanya melihat (dashboard, rekap, laporan, tren, aset) tanpa mengubah data.
+ */
+const AKSES = [
+    'index'          => ['finance', 'pimpinan'],
+    'password'       => ['finance', 'pimpinan'],
+    'logout'         => ['finance', 'pimpinan'],
+    'login'          => ['finance', 'pimpinan'],
+    'transaksi'      => ['finance', 'pimpinan'],
+    'transaksi_form' => ['finance'],
+    'pembayaran'     => ['finance', 'pimpinan'],
+    'bayar'          => ['finance', 'pimpinan'],
+    'tagihan'        => ['finance'],
+    'tagihan_form'   => ['finance'],
+    'sikendali'      => ['finance'],
+    'rekap'          => ['finance', 'pimpinan'],
+    'laporan_pos'    => ['finance', 'pimpinan'],
+    'tren'           => ['finance', 'pimpinan'],
+    'anggaran'       => ['finance'],
+    'aset'           => ['finance', 'pimpinan'],
+    'aset_form'      => ['finance'],
+    'pos'            => ['finance'],
+    'template'       => ['finance'],
+    'lampiran'       => ['finance', 'pimpinan'],
+    // Hanya Superadmin: users, pengaturan, log
+];
+
+function user(): ?array {
+    static $u = false;
+    if ($u !== false) return $u;
+    $u = empty($_SESSION['uid']) ? null : row('SELECT id, username, nama, role FROM users WHERE id = ? AND aktif = 1', [$_SESSION['uid']]);
+    return $u;
+}
+function role(): string { return user()['role'] ?? ''; }
+function is_role(string ...$roles): bool { return in_array(role(), $roles, true); }
+function is_admin(): bool { return role() === 'admin'; }
+/** Boleh menambah/mengubah data keuangan? */
+function boleh_ubah(): bool { return is_role('admin', 'finance'); }
+
+function can(string $page): bool {
+    $page = basename(explode('?', $page)[0], '.php');
+    if (role() === 'admin') return true;
+    return in_array(role(), AKSES[$page] ?? [], true);
+}
+
+function require_login(): array {
+    $u = user();
+    if (!$u) redirect('login.php');
+    if (!can(basename($_SERVER['SCRIPT_NAME'], '.php'))) {
+        http_response_code(403);
+        $title = 'Tidak ada akses';
+        require __DIR__ . '/header.php';
+        echo '<div class="card"><div class="card-body text-center py-5"><i class="bi bi-shield-lock" style="font-size:2.2rem;color:var(--muted)"></i>'
+           . '<h1 class="h5 mt-2">Halaman ini bukan untuk peran Anda</h1><p class="text-body-secondary mb-3">Anda masuk sebagai <b>' . e(ROLES[$u['role']] ?? $u['role']) . '</b>. Hubungi Superadmin bila perlu akses.</p>'
+           . '<a href="index.php" class="btn btn-dark">Kembali ke dashboard</a></div></div>';
+        require __DIR__ . '/footer.php';
+        exit;
+    }
+    return $u;
+}
+
+/** Tautan ke halaman yang tidak boleh dibuka peran ini dihilangkan (tombol) atau dijadikan teks. */
+function saring_tautan(string $html): string {
+    if (is_admin() || !user()) return $html;
+    return preg_replace_callback('~<a\b([^>]*?)\bhref="([a-z_]+\.php)(?:[?#][^"]*)?"([^>]*)>(.*?)</a>~s', function ($m) {
+        if (can($m[2])) return $m[0];
+        $attrs = $m[1] . ' ' . $m[3];
+        preg_match('~class="([^"]*)"~', $attrs, $c);
+        $cls = $c[1] ?? '';
+        if (preg_match('~\b(btn|dropdown-item|kpi|side-link)\b~', $cls)) return '';
+        return '<span class="' . e($cls) . '">' . $m[4] . '</span>';
+    }, $html);
+}

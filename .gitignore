@@ -1,0 +1,17 @@
+# Konfigurasi berisi password database: jangan disimpan di GitHub
+config.php
+
+# File unggahan pengguna (nota, foto barang, bukti bayar)
+uploads/*/
+!uploads/.htaccess
+
+# Database lokal untuk pengujian
+data/
+*.sqlite
+
+# File sistem/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.zip
