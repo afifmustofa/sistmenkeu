@@ -89,11 +89,11 @@ function skema_pastikan(PDO $pdo): void {
 
 /** Halaman galat yang jelas (bukan layar kosong). */
 function skema_halaman_galat(Throwable $e): void {
-    error_log('[SIKOPS] ' . $e);
+    error_log('[SISMENKEU] ' . $e);
     while (ob_get_level()) ob_end_clean();
     if (!headers_sent()) { http_response_code(500); header('Content-Type: text/html; charset=utf-8'); }
     $pesan = preg_replace('/ in \/.*$/s', '', $e->getMessage());
-    if (getenv('SIKOPS_DEBUG')) $pesan .= ' @ ' . $e->getFile() . ':' . $e->getLine();
+    if (getenv('SISMENKEU_DEBUG')) $pesan .= ' @ ' . $e->getFile() . ':' . $e->getLine();
     $struktur = preg_match('/Unknown column|doesn\'t exist|Base table or view not found/i', $pesan);
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Terjadi kendala</title>'
        . '<style>body{font-family:system-ui,sans-serif;background:#eef1f5;color:#1b1d1c;margin:0;padding:24px}main{max-width:620px;margin:8vh auto;background:#fff;border-radius:16px;padding:28px}'

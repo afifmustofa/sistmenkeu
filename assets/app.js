@@ -1,4 +1,4 @@
-// SIKOPS – perilaku form kecil (tanpa library tambahan)
+// SISMENKEU – perilaku form kecil (tanpa library tambahan)
 (function () {
   // "1.100.000" / "12,5" / "1.250,75" -> angka (sama dengan parse_num di PHP)
   function num(s) {

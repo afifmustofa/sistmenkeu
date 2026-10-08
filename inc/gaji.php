@@ -1,7 +1,7 @@
 <?php
 /**
  * Sambungan ke Sistem Slip Gaji (baca-saja).
- * Total gaji per perusahaan + departemen pada periode bulan yang sama ditarik menjadi pengeluaran di akun SIKOPS
+ * Total gaji per perusahaan + departemen pada periode bulan yang sama ditarik menjadi pengeluaran di akun SISMENKEU
  * sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode per akun; ditarik ulang bila angka berubah.
  */
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];

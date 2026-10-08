@@ -9,8 +9,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') csrf_check();
 try {
     if ($aksi === 'db' || $aksi === 'lampiran') {
         $tmp = tempnam(sys_get_temp_dir(), 'bk');
-        if ($aksi === 'db') { backup_db($tmp); $nama = 'backup-sikops-' . date('Ymd-His') . '.sql.gz'; $ct = 'application/gzip'; }
-        else { backup_lampiran($tmp); $nama = 'lampiran-sikops-' . date('Ymd-His') . '.zip'; $ct = 'application/zip'; }
+        if ($aksi === 'db') { backup_db($tmp); $nama = 'backup-sismenkeu-' . date('Ymd-His') . '.sql.gz'; $ct = 'application/gzip'; }
+        else { backup_lampiran($tmp); $nama = 'lampiran-sismenkeu-' . date('Ymd-His') . '.zip'; $ct = 'application/zip'; }
         log_act('Unduh backup ' . ($aksi === 'db' ? 'database' : 'lampiran'));
         header('Content-Type: ' . $ct); header('Content-Disposition: attachment; filename="' . $nama . '"'); header('Content-Length: ' . filesize($tmp));
         readfile($tmp); unlink($tmp); exit;
@@ -36,7 +36,7 @@ require __DIR__ . '/inc/header.php';
       <button class="btn btn-light" name="aksi" value="lampiran"><i class="bi bi-file-zip me-1"></i>Semua nota & bukti bayar (.zip)</button>
       <button class="btn btn-light" name="aksi" value="sekarang"><i class="bi bi-hdd me-1"></i>Simpan backup database di server</button>
     </form>
-    <p class="sub mt-3 mb-0">Memulihkan: phpMyAdmin → database SIKOPS → Import → pilih file .sql.gz. Lampiran: ekstrak ZIP ke folder <code>uploads/</code>.</p>
+    <p class="sub mt-3 mb-0">Memulihkan: phpMyAdmin → database SISMENKEU → Import → pilih file .sql.gz. Lampiran: ekstrak ZIP ke folder <code>uploads/</code>.</p>
   </div></div></div>
   <div class="col-lg-7"><div class="card"><div class="card-body">
     <div class="card-title-row"><h2>Backup otomatis di server</h2><span class="sub">Terakhir: <?= ($t = pengaturan('backup_terakhir')) ? tgl($t, true) : 'belum ada' ?></span></div>

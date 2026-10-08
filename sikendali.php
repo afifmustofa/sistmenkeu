@@ -56,8 +56,8 @@ $baris = function (array $k, string $status, string $catatan = '') use ($akunAll
     <h2 class="h5"><i class="bi bi-plug me-1"></i>Belum disambungkan</h2>
     <p class="mb-2">Isi bagian <b>Sambungan ke SIKENDALI</b> di file <code>config.php</code>:</p>
     <ol class="mb-0">
-      <li>cPanel → <b>MySQL® Databases</b> → bagian <i>Add User To Database</i>: pilih user database SIKOPS dan database SIKENDALI, beri hak <b>SELECT</b> saja.</li>
-      <li>Di <code>config.php</code> isi <code>SK_DB_NAME</code> (nama database SIKENDALI), <code>SK_DB_USER</code> dan <code>SK_DB_PASS</code> (user SIKOPS), serta <code>SK_URL</code> (alamat SIKENDALI).</li>
+      <li>cPanel → <b>MySQL® Databases</b> → bagian <i>Add User To Database</i>: pilih user database SISMENKEU dan database SIKENDALI, beri hak <b>SELECT</b> saja.</li>
+      <li>Di <code>config.php</code> isi <code>SK_DB_NAME</code> (nama database SIKENDALI), <code>SK_DB_USER</code> dan <code>SK_DB_PASS</code> (user SISMENKEU), serta <code>SK_URL</code> (alamat SIKENDALI).</li>
       <li>Muat ulang halaman ini.</li>
     </ol>
   </div></div>
@@ -97,7 +97,7 @@ $baris = function (array $k, string $status, string $catatan = '') use ($akunAll
   </form>
 
   <div class="card"><div class="card-body">
-    <div class="card-title-row"><h2>Pemetaan ke akun SIKOPS</h2></div>
+    <div class="card-title-row"><h2>Pemetaan ke akun SISMENKEU</h2></div>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="map">
       <div class="row g-3">
       <?php foreach (SK_SUMBER as $k => [$lbl, $sub, $unit]): ?>

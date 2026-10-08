@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             flash($ok ? 'Status pembayaran terkirim ke SIKENDALI.' : 'Masih gagal mengirim ke SIKENDALI: ' . val('SELECT sk_tulis_pesan FROM transaksi WHERE id = ?', [$id]), $ok ? 'success' : 'danger');
             redirect('bayar.php?id=' . $id);
         } elseif ($aksi === 'batal') {
-            if ($poSk && $poSk['cara'] === 'cash' && $poSk['kas_diterima_at']) throw new RuntimeException('Procurement sudah mengonfirmasi menerima uang cash di SIKENDALI; pembayaran tidak bisa dibatalkan dari SIKOPS.');
+            if ($poSk && $poSk['cara'] === 'cash' && $poSk['kas_diterima_at']) throw new RuntimeException('Procurement sudah mengonfirmasi menerima uang cash di SIKENDALI; pembayaran tidak bisa dibatalkan dari SISMENKEU.');
             hapus_lampiran_ref('bayar', $id);
             q("UPDATE transaksi SET status_bayar = 'belum', tgl_bayar = NULL, metode_bayar = NULL, nominal_bayar = NULL, rekening_bayar = NULL, catatan_bayar = NULL, rekening_id = NULL, dibayar_oleh = NULL, dibayar_at = NULL WHERE id = ?", [$id]);
             riwayat($id, 'batal_bayar', $t);

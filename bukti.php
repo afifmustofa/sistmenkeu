@@ -1,6 +1,6 @@
 <?php
-// Bukti bayar yang bisa dibuka dari SIKENDALI tanpa login SIKOPS.
-// Tautan ditandatangani (APP_SECRET), jadi hanya bisa dibuka lewat link yang dikirim SIKOPS ke PO terkait.
+// Bukti bayar yang bisa dibuka dari SIKENDALI tanpa login SISMENKEU.
+// Tautan ditandatangani (APP_SECRET), jadi hanya bisa dibuka lewat link yang dikirim SISMENKEU ke PO terkait.
 require_once __DIR__ . '/inc/helpers.php';
 require_once __DIR__ . '/inc/sikendali.php';
 $tid = (int)($_GET['t'] ?? 0);

@@ -1,5 +1,5 @@
 -- =====================================================================
---  DATABASE: SIKOPS – Sistem Keuangan Operasional
+--  DATABASE: SISMENKEU – Sistem Manajemen Keuangan
 --  Import file ini lewat phpMyAdmin (cPanel) ke database yang sudah dibuat.
 --  Login awal: admin / admin123  (SEGERA ganti password setelah login)
 --  Sesudah ini (opsional) import data_awal_september_2026.sql untuk data September dari Excel.

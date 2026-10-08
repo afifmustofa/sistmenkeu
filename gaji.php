@@ -1,5 +1,5 @@
 <?php
-// Tarik total gaji per tim dari Sistem Slip Gaji ke pengeluaran SIKOPS.
+// Tarik total gaji per tim dari Sistem Slip Gaji ke pengeluaran SISMENKEU.
 require_once __DIR__ . '/inc/auth.php';
 $me = require_login();
 $bulan = bulan_aktif();
@@ -38,7 +38,7 @@ require __DIR__ . '/inc/header.php';
 <div class="page-head"><h1>Tarik Gaji</h1><p>Total gaji per tim diambil dari <b>Sistem Slip Gaji</b> (periode yang sudah difinalisasi), lalu dicatat sebagai pengeluaran di akun yang sesuai, misalnya Dapur › Biaya Gaji.</p></div>
 <?php if (!gj_aktif()): ?>
   <div class="card"><div class="card-body"><h2 class="h5"><i class="bi bi-plug me-1"></i>Belum disambungkan</h2>
-    <ol class="mb-0"><li>cPanel → <b>MySQL® Databases</b> → <i>Add User To Database</i>: tambahkan user database SIKOPS ke database Sistem Slip Gaji dengan hak <b>SELECT</b>.</li><li>Isi <code>GJ_DB_NAME</code>, <code>GJ_DB_USER</code>, <code>GJ_DB_PASS</code> di <code>config.php</code>, lalu muat ulang halaman ini.</li></ol></div></div>
+    <ol class="mb-0"><li>cPanel → <b>MySQL® Databases</b> → <i>Add User To Database</i>: tambahkan user database SISMENKEU ke database Sistem Slip Gaji dengan hak <b>SELECT</b>.</li><li>Isi <code>GJ_DB_NAME</code>, <code>GJ_DB_USER</code>, <code>GJ_DB_PASS</code> di <code>config.php</code>, lalu muat ulang halaman ini.</li></ol></div></div>
 <?php elseif (!$ok): ?>
   <div class="alert alert-danger">Gagal tersambung ke database Sistem Slip Gaji. Periksa pengaturan GJ_DB_* di config.php.</div>
 <?php else: ?>
@@ -57,11 +57,11 @@ require __DIR__ . '/inc/header.php';
             <td class="small"><?= $aid ? e(label_akun(row('SELECT grup, nama FROM akun WHERE id = ?', [$aid]) ?? ['grup' => '', 'nama' => '?'])) : '<span class="text-warning">belum dipetakan</span>' ?></td></tr>
         <?php endforeach; ?></tbody>
       </table></div>
-      <h3 class="h6 mt-3">Akan dicatat di SIKOPS</h3>
+      <h3 class="h6 mt-3">Akan dicatat di SISMENKEU</h3>
       <?php foreach ($usulan as $ref => $u2): $t = $ada[$ref] ?? null; ?>
         <div class="d-flex justify-content-between py-1 border-bottom small"><span><?= e($u2['perusahaan']) ?> → <b><?= e($u2['akun']) ?></b> · <?= $u2['n'] ?> orang</span>
           <span class="tnum"><?= rupiah($u2['total']) ?> <?= !$t ? '<span class="status ok">baru</span>' : (abs((float)$t['biaya'] - $u2['total']) > 0.5 ? '<span class="status warn">berubah dari ' . rupiah($t['biaya']) . '</span>' : '<span class="status muted">sudah</span>') ?></span></div>
-      <?php endforeach; if (!$usulan): ?><p class="sub">Belum ada yang bisa ditarik: petakan dulu tiap departemen ke akun SIKOPS di samping<?= $draft ? '' : ', dan pastikan periodenya sudah difinalisasi di Sistem Slip Gaji' ?>.</p><?php endif; ?>
+      <?php endforeach; if (!$usulan): ?><p class="sub">Belum ada yang bisa ditarik: petakan dulu tiap departemen ke akun SISMENKEU di samping<?= $draft ? '' : ', dan pastikan periodenya sudah difinalisasi di Sistem Slip Gaji' ?>.</p><?php endif; ?>
       <?php foreach ($ada as $ref => $t) if (!isset($usulan[$ref])): ?><div class="d-flex justify-content-between py-1 border-bottom small text-danger"><span><?= e($t['uraian']) ?></span><span>akan dihapus (tidak lagi dipetakan / bukan periode final)</span></div><?php endif; ?>
       <?php if (!bulan_tutup($bulan)): ?><button class="btn btn-primary mt-3" name="tarik" value="1"><i class="bi bi-cloud-arrow-down me-1"></i>Simpan pemetaan & tarik gaji <?= bulan_label($bulan) ?></button><?php else: ?><div class="lock-note mt-3"><i class="bi bi-lock-fill"></i>Bulan sudah tutup buku</div><?php endif; ?>
       <?php endif; ?>

@@ -14,7 +14,7 @@ if (!$cli && (!defined('CRON_KEY') || !CRON_KEY || !hash_equals(CRON_KEY, (strin
 header('Content-Type: text/plain; charset=utf-8');
 $log = [];
 $jalan = function (string $nama, callable $f) use (&$log) {
-    try { $log[] = "$nama: " . $f(); } catch (Throwable $e) { $log[] = "$nama: GAGAL – " . $e->getMessage(); error_log('[SIKOPS cron] ' . $nama . ': ' . $e->getMessage()); }
+    try { $log[] = "$nama: " . $f(); } catch (Throwable $e) { $log[] = "$nama: GAGAL – " . $e->getMessage(); error_log('[SISMENKEU cron] ' . $nama . ': ' . $e->getMessage()); }
 };
 $jalan('SIKENDALI', function () {
     if (!sk_aktif() || !sk_db()) return 'tidak disambungkan';

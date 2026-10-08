@@ -40,7 +40,7 @@ function sk_db(): ?PDO {
         ]);
     } catch (PDOException $e) {
         $GLOBALS['sk_galat'] = $e->getMessage();
-        error_log('[SIKOPS] Gagal tersambung ke SIKENDALI: ' . $e->getMessage());
+        error_log('[SISMENKEU] Gagal tersambung ke SIKENDALI: ' . $e->getMessage());
         $pdo = null;
     }
     return $pdo;
@@ -58,7 +58,7 @@ function gj_db(): ?PDO {
         $pdo = new PDO('mysql:host=' . GJ_DB_HOST . ';dbname=' . GJ_DB_NAME . ';charset=utf8mb4', GJ_DB_USER, GJ_DB_PASS, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_TIMEOUT => 5,
         ]);
-    } catch (PDOException $e) { $GLOBALS['gj_galat'] = $e->getMessage(); error_log('[SIKOPS] Gagal tersambung ke Slip Gaji: ' . $e->getMessage()); $pdo = null; }
+    } catch (PDOException $e) { $GLOBALS['gj_galat'] = $e->getMessage(); error_log('[SISMENKEU] Gagal tersambung ke Slip Gaji: ' . $e->getMessage()); $pdo = null; }
     return $pdo;
 }
 function gj_rows(string $sql, array $p = []): array { $st = gj_db()->prepare($sql); $st->execute($p); return $st->fetchAll(); }
