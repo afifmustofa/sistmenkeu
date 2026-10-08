@@ -29,6 +29,8 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
       $_skBaru = $_c[0];
   }
   $_belum = belum_dibayar();
+  $_nVerif = is_verifikator() ? (int)val("SELECT COUNT(DISTINCT COALESCE(CONCAT('t', tagihan_id), id)) FROM transaksi WHERE status_verif = 'menunggu'") : 0;
+  $_nTolak = role() === 'finance' ? (int)val("SELECT COUNT(*) FROM transaksi WHERE status_verif = 'ditolak'") : 0;
   $_is = fn(string ...$_p) => fn() => in_array($page, $_p, true);
   $_M = [
     'dash'      => ['index.php', 'bi-grid', 'Dashboard', $_is('index')],
@@ -43,6 +45,11 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'anggaran'  => ['anggaran.php', 'bi-bullseye', 'Anggaran', $_is('anggaran')],
     'aset'      => ['aset.php', 'bi-box2', 'Register Aset', $_is('aset', 'aset_form')],
     'pos'       => ['pos.php', 'bi-diagram-2', 'Pos & Akun Biaya', $_is('pos')],
+    'verif'     => ['verifikasi.php', 'bi-patch-check', 'Verifikasi', $_is('verifikasi'), $_nVerif, true],
+    'kas'       => ['kas.php', 'bi-wallet2', 'Kas & Bank', $_is('kas', 'rekening')],
+    'gaji'      => ['gaji.php', 'bi-people', 'Tarik Gaji', $_is('gaji')],
+    'kend'      => ['kendaraan.php', 'bi-truck', 'Kendaraan', $_is('kendaraan')],
+    'backup'    => ['backup.php', 'bi-cloud-arrow-down', 'Backup', $_is('backup')],
     'template'  => ['template.php', 'bi-percent', 'Aturan Pembagian', $_is('template')],
     'users'     => ['users.php', 'bi-people', 'Pengguna', $_is('users')],
     'pengaturan'=> ['pengaturan.php', 'bi-sliders', 'Pengaturan', $_is('pengaturan')],
@@ -51,18 +58,21 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'logout'    => ['logout.php', 'bi-box-arrow-right', 'Keluar', fn() => false],
   ];
   $_menus = [
-    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan', 'sk'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
-    'pimpinan' => ['Menu Utama' => ['dash', 'rekap', 'lappos', 'tren', 'trx', 'bayar'], 'Aset' => ['aset'], 'Akun' => ['password', 'logout']],
-    'admin'    => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan', 'sk'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'log', 'password', 'logout']],
+    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan', 'kas'], 'Sumber Data' => ['sk', 'gaji', 'kend'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'manager'  => ['Menu Utama' => ['dash', 'verif', 'bayar', 'trx', 'input', 'tagihan', 'kas'], 'Sumber Data' => ['sk', 'gaji', 'kend'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'pimpinan' => ['Menu Utama' => ['dash', 'rekap', 'lappos', 'tren', 'kas', 'trx', 'bayar'], 'Aset' => ['aset', 'kend'], 'Akun' => ['password', 'logout']],
+    'admin'    => ['Menu Utama' => ['dash', 'verif', 'bayar', 'trx', 'input', 'tagihan', 'kas'], 'Sumber Data' => ['sk', 'gaji', 'kend'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'backup', 'log', 'password', 'logout']],
   ][$role] ?? ['Akun' => ['dash', 'logout']];
 
   $_tutup = bulan_tutup($_bulan);
-  $_cta = ($_belum['n'] && boleh_ubah()) ? [$_belum['n'] . ' pengajuan menunggu dibayar', 'Total ' . rupiah($_belum['total']) . '. Bayar lalu unggah bukti bayarnya.', 'pembayaran.php', 'Bayar sekarang']
+  $_cta = $_nTolak ? [$_nTolak . ' pengeluaran dikembalikan', 'Manager Keuangan meminta perbaikan. Buka lalu simpan ulang.', 'transaksi.php?sumber=verif&semua=1', 'Perbaiki']
+        : ($_nVerif ? [$_nVerif . ' menunggu verifikasi', 'Periksa pengeluaran yang dicatat Finance.', 'verifikasi.php', 'Verifikasi']
+        : (($_belum['n'] && boleh_ubah()) ? [$_belum['n'] . ' pengajuan menunggu dibayar', 'Total ' . rupiah($_belum['total']) . '. Bayar lalu unggah bukti bayarnya.', 'pembayaran.php', 'Bayar sekarang']
         : ($_skBaru ? [$_skBaru . ' data SIKENDALI baru', 'Pengajuan dana / kas kecil ' . bulan_label($_bulan) . ' belum masuk laporan.', 'sikendali.php', 'Tarik sekarang']
         : ($_tutup ? ['Buku ' . bulan_label($_bulan) . ' ditutup', 'Angka bulan ini sudah final dan terkunci.', 'rekap.php', 'Lihat rekap']
-        : (boleh_ubah() ? ['Laporan ' . bulan_label($_bulan), 'Periksa rekap lalu tutup buku bila semua sudah lengkap.', 'rekap.php', 'Rekap bulanan'] : ['Laporan ' . bulan_label($_bulan), 'Ringkasan pengeluaran semua pos.', 'rekap.php', 'Rekap bulanan'])));
+        : (boleh_ubah() ? ['Laporan ' . bulan_label($_bulan), 'Periksa rekap lalu tutup buku bila semua sudah lengkap.', 'rekap.php', 'Rekap bulanan'] : ['Laporan ' . bulan_label($_bulan), 'Ringkasan pengeluaran semua pos.', 'rekap.php', 'Rekap bulanan'])))));
   $_inisial = strtoupper(mb_substr($u['nama'], 0, 1) . (mb_substr(strstr($u['nama'], ' ') ?: '', 1, 1)));
-  $_pakaiBulan = !in_array($page, ['users', 'pengaturan', 'log', 'password', 'pos', 'template', 'aset', 'aset_form', 'transaksi_form', 'tagihan_form'], true);
+  $_pakaiBulan = !in_array($page, ['users', 'pengaturan', 'log', 'password', 'pos', 'template', 'aset', 'aset_form', 'transaksi_form', 'tagihan_form', 'verifikasi', 'rekening', 'backup', 'bayar'], true);
 ?>
 <div class="app" id="app">
   <aside class="side" id="side" aria-label="Menu">

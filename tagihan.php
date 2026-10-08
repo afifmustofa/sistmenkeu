@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'salin')
             $alok = array_map(fn($a) => [(int)$a['akun_id'], (float)$a['persen']], alokasi_tagihan((int)$t['id']));
             $tgl = $t['tanggal'] ? date('Y-m-d', strtotime($t['tanggal'] . ' +1 month')) : null;
             if ($tgl && substr($tgl, 0, 7) !== $bulan) $tgl = date('Y-m-t', strtotime($bulan . '-01'));
-            simpan_tagihan(null, ['bulan' => $bulan, 'tanggal' => $tgl, 'nama' => $t['nama'], 'qty' => $t['qty'], 'satuan' => $t['satuan'], 'harga' => $t['harga'], 'total' => (float)$t['total'], 'vendor' => $t['vendor'], 'keterangan' => $t['keterangan']], $alok, (int)$me['id']);
+            simpan_tagihan(null, ['bulan' => $bulan, 'tanggal' => $tgl, 'nama' => $t['nama'], 'qty' => $t['qty'], 'satuan' => $t['satuan'], 'harga' => $t['harga'], 'total' => (float)$t['total'], 'vendor' => $t['vendor'], 'keterangan' => $t['keterangan'], 'rekening_id' => $t['rekening_id']], $alok, (int)$me['id']);
             $n++;
         }
         db()->commit();

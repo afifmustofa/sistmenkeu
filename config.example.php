@@ -13,7 +13,8 @@ define('DB_PASS', 'password_database');
 
 // ---------- Sambungan ke SIKENDALI (hanya membaca) ----------
 // Isi dengan database SIKENDALI. Di cPanel, tambahkan user database SIKOPS ke database SIKENDALI
-// (MySQL Databases → Add User To Database) cukup dengan hak SELECT, atau pakai user SIKENDALI.
+// (MySQL Databases → Add User To Database) dengan hak SELECT, plus UPDATE pada tabel `po`
+// (agar status pembayaran dari SIKOPS tertulis ke PO di SIKENDALI). Atau pakai user SIKENDALI.
 // Kosongkan SK_DB_NAME bila belum ingin disambungkan.
 define('SK_DB_HOST', 'localhost');
 define('SK_DB_NAME', '');                  // contoh: cpaneluser_sikendali
@@ -26,6 +27,22 @@ define('APP_NAME',    'SIKOPS');
 define('APP_TAGLINE', 'Sistem Keuangan Operasional');
 define('APP_COMPANY', 'HYR Leadership Institute');                    // kop laporan & Excel
 define('APP_UNIT',    'Arroyyan-HYR Character Boarding School');      // judul laporan bulanan
+
+// Alamat SIKOPS (untuk tautan bukti bayar yang dikirim ke SIKENDALI & tautan di email)
+define('APP_URL',    'https://keuangan.kelolahyrschools.com/');
+// Kunci rahasia acak (minimal 32 karakter). Ganti sekali saat instalasi, jangan dibagikan.
+define('APP_SECRET', 'GANTI-dengan-kunci-acak-panjang');
+
+// ---------- Sambungan ke Sistem Slip Gaji (hanya membaca) ----------
+define('GJ_DB_HOST', 'localhost');
+define('GJ_DB_NAME', '');                  // contoh: cpaneluser_slipgaji
+define('GJ_DB_USER', '');
+define('GJ_DB_PASS', '');
+
+// ---------- Email notifikasi ----------
+define('MAIL_FROM',  'noreply@kelolahyrschools.com');   // alamat pengirim (buat di cPanel → Email Accounts)
+// ---------- Tugas terjadwal (cron) ----------
+define('CRON_KEY',   'GANTI-kunci-cron');      // dipakai di URL cron.php?key=...
 
 define('UPLOAD_DIR',  __DIR__ . '/uploads');
 define('MAX_UPLOAD_MB', 5);

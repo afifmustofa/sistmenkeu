@@ -26,6 +26,12 @@ const AKSES = [
     'pos'            => ['finance'],
     'template'       => ['finance'],
     'lampiran'       => ['finance', 'pimpinan'],
+    'kas'            => ['finance', 'pimpinan'],
+    'rekening'       => ['finance'],
+    'gaji'           => ['finance'],
+    'kendaraan'      => ['finance', 'pimpinan'],
+    'verifikasi'     => ['manager'],
+    // Hanya Superadmin: users, pengaturan, log, backup
     // Hanya Superadmin: users, pengaturan, log
 ];
 
@@ -39,12 +45,16 @@ function role(): string { return user()['role'] ?? ''; }
 function is_role(string ...$roles): bool { return in_array(role(), $roles, true); }
 function is_admin(): bool { return role() === 'admin'; }
 /** Boleh menambah/mengubah data keuangan? */
-function boleh_ubah(): bool { return is_role('admin', 'finance'); }
+function boleh_ubah(): bool { return is_role('admin', 'manager', 'finance'); }
+/** Boleh memverifikasi input Finance? */
+function is_verifikator(): bool { return is_role('admin', 'manager'); }
 
 function can(string $page): bool {
     $page = basename(explode('?', $page)[0], '.php');
-    if (role() === 'admin') return true;
-    return in_array(role(), AKSES[$page] ?? [], true);
+    $r = role();
+    if ($r === 'admin') return true;
+    $boleh = AKSES[$page] ?? [];
+    return in_array($r, $boleh, true) || ($r === 'manager' && in_array('finance', $boleh, true));   // Manager = Finance + verifikasi
 }
 
 function require_login(): array {

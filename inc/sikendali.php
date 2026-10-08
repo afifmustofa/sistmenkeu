@@ -30,7 +30,8 @@ function sk_kandidat(string $bulan): array {
 
     // 1) Pengajuan dana disetujui (bulan anggaran = bulan laporan)
     $peng = sk_rows("SELECT p.id, p.no_pengajuan, p.jenis, p.bulan, p.tanggal, p.judul, p.total, p.realisasi, p.status_realisasi,
-                            u.nama AS oleh, po.no_po, po.cara_bayar, v.nama AS vendor,
+                            u.nama AS oleh, po.no_po, po.cara_bayar, v.nama AS vendor, v.cara_bayar AS vendor_cara,
+                            po.dibayar_at AS po_dibayar_at, po.bayar_tanggal, po.bayar_nominal, po.bayar_metode, po.kas_diserahkan_at, po.kas_tanggal, po.kas_nominal,
                             (SELECT GROUP_CONCAT(DISTINCT i.supplier ORDER BY i.supplier SEPARATOR ', ') FROM pengajuan_item i WHERE i.pengajuan_id = p.id AND i.supplier IS NOT NULL AND i.supplier <> '') AS supplier
                      FROM pengajuan p
                      LEFT JOIN users u ON u.id = p.dibuat_oleh
@@ -52,6 +53,10 @@ function sk_kandidat(string $bulan): array {
             'info' => trim(($p['no_po'] ? 'PO ' . $p['no_po'] . ' · ' : '') . ($selesai ? 'realisasi dikonfirmasi' : 'nominal disetujui, realisasi belum dikonfirmasi') . ($p['cara_bayar'] === 'cash' ? ' · cash' : '')),
             'final' => $selesai,
             'url' => sk_url('pengajuan_view.php?id=' . $p['id']),
+            // Sudah dibayar langsung di SIKENDALI (sebelum memakai SIKOPS)? Jangan masuk antrean bayar lagi.
+            'bayar_sk' => (($p['cara_bayar'] ?: ($p['vendor_cara'] === 'cash' ? 'cash' : 'transfer')) === 'cash')
+                ? ($p['kas_diserahkan_at'] ? [$p['kas_tanggal'], 'Tunai', $p['kas_nominal']] : null)
+                : ($p['po_dibayar_at'] ? [$p['bayar_tanggal'], 'Transfer', $p['bayar_nominal']] : null),
         ];
     }
 
@@ -123,10 +128,14 @@ function sk_terapkan(string $bulan, array $hapus = []): array {
         foreach ($h['baru'] as $k) {
             if ($k['bulan'] !== $bulan && bulan_tutup($k['bulan'])) continue;
             $kas = $k['sumber'] === 'sk_kas';   // kas kecil sudah dibayar dari kas kecil; pengajuan dana menunggu dibayar Finance
+            $sdh = $k['bayar_sk'] ?? null;     // sudah dibayar di SIKENDALI sebelum SIKOPS dipakai
             q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, biaya, pic, vendor, sumber, sumber_ref, sumber_info, status_bayar, tgl_bayar, metode_bayar, nominal_bayar, dibuat_oleh, created_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
               [$k['no_bukti'], $k['bulan'], $k['tanggal'], $k['pos_id'], $k['akun_id'], $k['subkelompok'], $k['uraian'], $k['biaya'], $k['pic'], $k['vendor'] ? mb_substr($k['vendor'], 0, 150) : null, $k['sumber'], $k['ref'], mb_substr($k['info'], 0, 255),
-               $kas ? 'dibayar' : 'belum', $kas ? $k['tanggal'] : null, $kas ? 'Kas kecil' : null, $kas ? $k['biaya'] : null, $uid, now()]);
+               ($kas || $sdh) ? 'dibayar' : 'belum', $kas ? $k['tanggal'] : ($sdh[0] ?? null), $kas ? 'Kas kecil' : ($sdh[1] ?? null), $kas ? $k['biaya'] : ($sdh[2] ?? null), $uid, now()]);
+            $nid = (int)db()->lastInsertId();
+            if ($kas) q('UPDATE transaksi SET rekening_id = ? WHERE id = ?', [rek_default('rek_kas_kecil'), $nid]);
+            if ($sdh) q("UPDATE transaksi SET catatan_bayar = 'Sudah dibayar di SIKENDALI sebelum memakai SIKOPS', sk_tulis = 'ok' WHERE id = ?", [$nid]);
             $n['baru']++;
         }
         foreach ($h['berubah'] as $k) {
@@ -144,6 +153,7 @@ function sk_terapkan(string $bulan, array $hapus = []): array {
         }
         db()->commit();
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
+    if ($n['baru']) { try { notif_pengajuan_baru($h['baru']); } catch (Throwable $e) { error_log('[SIKOPS] notif: ' . $e->getMessage()); } }
     if ($n['baru'] || $n['ubah'] || $n['hapus']) log_act('Tarik SIKENDALI ' . bulan_label($bulan) . ": {$n['baru']} baru, {$n['ubah']} diperbarui, {$n['hapus']} dihapus", 'sinkron');
     set_pengaturan('sinkron_terakhir', now());
     return $n;
@@ -156,6 +166,7 @@ function sk_otomatis(string $bulan): ?array {
     $_SESSION['sk_auto'][$bulan] = time();
     try {
         if (!sk_db() || bulan_tutup($bulan)) return null;
+        sk_tulis_ulang();
         return sk_terapkan($bulan);
     } catch (Throwable $e) {
         error_log('[SIKOPS] Tarik otomatis gagal: ' . $e->getMessage());
@@ -204,4 +215,104 @@ function sk_rekening(int $pengajuanId): ?array {
     if (!$rinci) return null;
     $teks = implode(' · ', array_map(fn($l, $v) => preg_match('/atas|pemilik|a n/i', $l) ? 'a.n. ' . $v : $v, array_keys($rinci), $rinci));
     return ['teks' => mb_substr($teks, 0, 150), 'rincian' => $rinci];
+}
+
+// =====================================================================
+//  TULIS BALIK KE SIKENDALI (pembayaran dipegang Finance Operasional di SIKOPS)
+//  Butuh hak UPDATE untuk user database SIKOPS pada tabel `po` di database SIKENDALI.
+// =====================================================================
+const SK_METODE = ['Transfer' => 'Transfer bank', 'Giro/Cek' => 'Giro / cek', 'Tunai' => 'Tunai'];
+
+function sk_tulis_aktif(): bool { return sk_aktif() && pengaturan('bayar_tulis_sikendali', '1') === '1'; }
+function sk_kolom_po(string $kolom): bool {
+    static $c = null;
+    if ($c === null) { $c = []; try { foreach (sk_rows('SHOW COLUMNS FROM po') as $r) $c[$r['Field']] = true; } catch (Throwable $e) {} }
+    return isset($c[$kolom]);
+}
+/** Data PO di SIKENDALI untuk satu transaksi pengajuan (null bila bukan dari PO). */
+function sk_po(array $t): ?array {
+    if (!str_starts_with((string)$t['sumber_ref'], 'peng:') || !sk_db()) return null;
+    try {
+        $po = sk_rows('SELECT po.*, v.cara_bayar AS vendor_cara FROM pengajuan p JOIN po ON po.id = p.po_id LEFT JOIN vendor v ON v.id = po.vendor_id WHERE p.id = ?', [(int)substr($t['sumber_ref'], 5)])[0] ?? null;
+    } catch (Throwable $e) { return null; }
+    if (!$po) return null;
+    $po['cara'] = $po['cara_bayar'] ?: ($po['vendor_cara'] === 'cash' ? 'cash' : 'transfer');
+    // tahap uang cash, sama dengan tahap_kas() di SIKENDALI
+    $po['tahap'] = $po['cara'] !== 'cash' ? null : (!$po['kas_diserahkan_at'] ? 'serah' : (!$po['kas_diterima_at'] ? 'terima' : (!$po['dibayar_at'] ? 'pegang' : (!$po['kas_selesai_at'] ? 'lapor' : 'selesai'))));
+    return $po;
+}
+const SK_TAHAP_KAS = [
+    'serah' => ['Uang cash belum diserahkan', 'warn'], 'terima' => ['Menunggu Procurement mengonfirmasi uang diterima', 'warn'],
+    'pegang' => ['Uang di Procurement, menunggu nota belanja', 'warn'], 'lapor' => ['Nota sudah diunggah, uang cash perlu diselesaikan', 'bad'],
+    'selesai' => ['Uang cash selesai dipertanggungjawabkan', 'ok'],
+];
+/** Tautan bukti bayar yang bisa dibuka dari SIKENDALI tanpa login SIKOPS (ditandatangani). */
+function bukti_url(int $trxId): ?string {
+    if (!defined('APP_URL') || !APP_URL || !defined('APP_SECRET') || !APP_SECRET) return null;
+    return rtrim(APP_URL, '/') . '/bukti.php?t=' . $trxId . '&k=' . bukti_kunci($trxId);
+}
+function bukti_kunci(int $trxId): string { return substr(hash_hmac('sha256', 'bukti:' . $trxId, defined('APP_SECRET') ? APP_SECRET : ''), 0, 24); }
+
+/**
+ * Kirim status pembayaran transaksi ke PO SIKENDALI.
+ * Transfer: mengisi "sudah dibayar" (tanggal, nominal, metode, bukti). Cash: mengisi "uang cash diserahkan ke Procurement".
+ * Hasil dicatat di transaksi.sk_tulis (ok/gagal) supaya yang gagal dicoba lagi otomatis.
+ * @throws RuntimeException bila perubahan tidak boleh (mis. Procurement sudah menerima uang cash)
+ */
+function sk_tulis_bayar(int $trxId): bool {
+    $t = row('SELECT * FROM transaksi WHERE id = ?', [$trxId]);
+    if (!$t || $t['sumber'] !== 'sk_pengajuan' || !sk_tulis_aktif()) return false;
+    $po = sk_po($t);
+    if (!$po) return false;
+    $pdo = sk_db(); $lunas = $t['status_bayar'] === 'dibayar';
+    $set = []; $par = [];
+    $tambah = function (string $k, $v) use (&$set, &$par) { if ($k === 'bayar_sumber' || $k === 'bayar_bukti_url' || $k === 'kas_sumber') { if (!sk_kolom_po($k)) return; } $set[] = "`$k` = ?"; $par[] = $v; };
+    $catat = 'Dibayar Finance Operasional via SIKOPS' . ($t['catatan_bayar'] ? ' · ' . $t['catatan_bayar'] : '');
+    try {
+        if ($po['cara'] === 'cash') {
+            if ($po['kas_diterima_at'] && (!$lunas || abs((float)$po['kas_nominal'] - (float)$t['nominal_bayar']) > 0.5 || $po['kas_tanggal'] !== $t['tgl_bayar']))
+                throw new RuntimeException('Procurement sudah mengonfirmasi menerima uang cash di SIKENDALI, jadi penyerahan tidak bisa diubah/dibatalkan lagi.');
+            if ($po['kas_diterima_at']) { q("UPDATE transaksi SET sk_tulis = 'ok', sk_tulis_pesan = NULL WHERE id = ?", [$trxId]); return true; }
+            $tambah('kas_nominal', $lunas ? $t['nominal_bayar'] : null); $tambah('kas_tanggal', $lunas ? $t['tgl_bayar'] : null);
+            $tambah('kas_catatan', $lunas ? mb_substr('Diserahkan Finance Operasional via SIKOPS' . ($t['catatan_bayar'] ? ' · ' . $t['catatan_bayar'] : ''), 0, 255) : null);
+            $tambah('kas_diserahkan_oleh', null); $tambah('kas_diserahkan_at', $lunas ? ($t['dibayar_at'] ?: now()) : null);
+            $tambah('kas_sumber', $lunas ? 'sikops' : null);
+        } else {
+            if (!$lunas && $po['dibayar_at'] && sk_kolom_po('bayar_sumber') && $po['bayar_sumber'] !== 'sikops') { q("UPDATE transaksi SET sk_tulis = 'ok' WHERE id = ?", [$trxId]); return true; }
+            $tambah('dibayar_at', $lunas ? ($t['dibayar_at'] ?: now()) : null); $tambah('dibayar_oleh', null);
+            $tambah('bayar_tanggal', $lunas ? $t['tgl_bayar'] : null); $tambah('bayar_nominal', $lunas ? $t['nominal_bayar'] : null);
+            $tambah('bayar_metode', $lunas ? (SK_METODE[$t['metode_bayar']] ?? $t['metode_bayar']) : null);
+            $tambah('bayar_catatan', $lunas ? mb_substr($catat, 0, 255) : null);
+            $tambah('bayar_sumber', $lunas ? 'sikops' : null); $tambah('bayar_bukti_url', $lunas ? bukti_url($trxId) : null);
+        }
+        $par[] = (int)$po['id'];
+        $pdo->prepare('UPDATE po SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($par);
+        q("UPDATE transaksi SET sk_tulis = 'ok', sk_tulis_pesan = NULL WHERE id = ?", [$trxId]);
+        return true;
+    } catch (PDOException $e) {
+        $msg = str_contains($e->getMessage(), 'denied') ? 'User database SIKOPS belum diberi izin UPDATE pada tabel po di SIKENDALI.' : $e->getMessage();
+        q("UPDATE transaksi SET sk_tulis = 'gagal', sk_tulis_pesan = ? WHERE id = ?", [mb_substr($msg, 0, 255), $trxId]);
+        error_log('[SIKOPS] Tulis ke SIKENDALI gagal: ' . $e->getMessage());
+        return false;
+    }
+}
+/** Selesaikan uang cash PO: sisa dikembalikan ke Finance / kekurangan diganti. Nominal keluar kas = belanja nyata. */
+function sk_selesai_kas(int $trxId, string $catatan): void {
+    $t = row('SELECT * FROM transaksi WHERE id = ?', [$trxId]);
+    $po = $t ? sk_po($t) : null;
+    if (!$po || $po['tahap'] !== 'lapor') throw new RuntimeException('Uang cash belum bisa diselesaikan (nota belanja belum diunggah Procurement).');
+    $sel = round((float)$po['kas_nominal'] - (float)$po['bayar_nominal'], 2);
+    sk_db()->prepare('UPDATE po SET kas_selisih = ?, kas_selesai_catatan = ?, kas_selesai_oleh = NULL, kas_selesai_at = ? WHERE id = ?')
+        ->execute([$sel, mb_substr(trim('Diselesaikan Finance Operasional via SIKOPS. ' . $catatan), 0, 255), now(), (int)$po['id']]);
+    $lama = $t;
+    q('UPDATE transaksi SET nominal_bayar = ?, catatan_bayar = ? WHERE id = ?', [(float)$po['bayar_nominal'],
+      mb_substr(trim(($t['catatan_bayar'] ? $t['catatan_bayar'] . ' · ' : '') . 'Cash ' . rupiah($po['kas_nominal']) . ', belanja ' . rupiah($po['bayar_nominal']) . (abs($sel) < 0.5 ? ', pas' : ($sel > 0 ? ', sisa ' . rupiah($sel) . ' kembali' : ', kurang ' . rupiah(-$sel) . ' diganti'))), 0, 255), $trxId]);
+    riwayat($trxId, 'selesai_cash', $lama);
+}
+/** Coba ulang penulisan yang sebelumnya gagal. */
+function sk_tulis_ulang(): int {
+    if (!sk_tulis_aktif() || !sk_db()) return 0;
+    $n = 0;
+    foreach (rows("SELECT id FROM transaksi WHERE sk_tulis = 'gagal' LIMIT 20") as $r) { try { if (sk_tulis_bayar((int)$r['id'])) $n++; } catch (Throwable $e) {} }
+    return $n;
 }

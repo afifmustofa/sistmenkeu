@@ -7,7 +7,13 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 | Menu | Isi |
 |---|---|
 | **Dashboard** | Total pengeluaran vs bulan lalu, anggaran terpakai, biaya makan/siswa/hari, data SIKENDALI, grafik 6 bulan, per pos, kenaikan terbesar, hal yang perlu ditindaklanjuti |
-| **Pembayaran** | Pengajuan dana yang **disetujui di SIKENDALI otomatis masuk antrean**. Finance membayar, isi tanggal/metode/nominal (rekening tujuan otomatis dari data vendor yang diisi tim logistik di SIKENDALI), lalu **unggah bukti bayar** → status lunas. Ada umur antrean (hari), riwayat per bulan, deteksi selisih bila realisasi berubah setelah dibayar, dan Excel |
+| **Pembayaran** | Pengajuan dana yang **disetujui di SIKENDALI otomatis masuk antrean**. Status bayar **otomatis tertulis ke PO di SIKENDALI** (transfer: lunas + tautan bukti; cash: uang diserahkan → Procurement konfirmasi & unggah nota → sisa/kekurangan diselesaikan di SIKOPS). Finance membayar, isi tanggal/metode/nominal (rekening tujuan otomatis dari data vendor yang diisi tim logistik di SIKENDALI), lalu **unggah bukti bayar** → status lunas. Ada umur antrean (hari), riwayat per bulan, deteksi selisih bila realisasi berubah setelah dibayar, dan Excel |
+| **Kas & Bank** | Rekening bank & kas tunai dengan saldo awal, **dana masuk** (dropping yayasan), **pindah dana**, buku kas per rekening dengan saldo berjalan, dan **pencocokan dengan rekening koran** (selisih langsung terlihat). Excel arus kas |
+| **Verifikasi** | Pengeluaran yang dicatat/diubah Finance diperiksa **Manager Keuangan** (verifikasi / kembalikan dengan catatan). Tutup buku hanya bisa bila semua sudah terverifikasi. Setiap transaksi punya **riwayat perubahan** (nilai sebelum → sesudah, siapa, kapan) |
+| **Tarik Gaji** | Total gaji per perusahaan & departemen dari **Sistem Slip Gaji** (periode final) dicatat otomatis ke akun yang dipetakan (mis. Dapur › Biaya Gaji). Pilih take home pay atau total penerimaan |
+| **Kendaraan** | Bensin, e-toll, servis, steam, pajak per mobil + km & liter → konsumsi km/l; otomatis masuk akun Biaya Transportasi |
+| **Notifikasi email** | Pengajuan baru menunggu dibayar, input menunggu verifikasi, pengeluaran dikembalikan, tutup buku, ringkasan harian |
+| **Backup** | Unduh database (.sql.gz) & semua lampiran (.zip); backup harian otomatis lewat cron (14 terakhir disimpan) |
 | **Pengeluaran** | Daftar semua transaksi + filter (pos, akun, sumber, cari) + Excel |
 | **Catat Pengeluaran** | Input banyak baris sekaligus; biaya otomatis = qty × harga × %; lampiran nota |
 | **Tagihan Bersama** | Gas, listrik, internet diinput sekali lalu dibagi otomatis (mis. Dapur 60% – Laundry 40%). Bisa salin dari bulan lalu |
@@ -22,7 +28,8 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sheet rincian per pos dengan rumus SUM yang saling terhubung (seperti file lama).
 
 ### Peran
-- **Finance Operasional** – input, tarik SIKENDALI, laporan, anggaran, aset, tutup buku.
+- **Manager Keuangan** – semua yang bisa Finance + memverifikasi input Finance.
+- **Finance Operasional** – input, pembayaran, kas & bank, tarik SIKENDALI/gaji, laporan, anggaran, aset, tutup buku.
 - **Pimpinan** – hanya melihat dashboard, rekap, laporan, tren, aset.
 - **Superadmin** – semua + pengguna, pengaturan, log aktivitas, membuka kembali tutup buku.
 
@@ -32,9 +39,13 @@ Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sh
 2. **Database**: cPanel → *MySQL® Databases* → buat database + user baru, beri *All Privileges*.
 3. **Import**: phpMyAdmin → pilih database → *Import* `database.sql`. Lalu (opsional) import `data_awal_september_2026.sql` untuk data September dari Excel.
 4. **Unggah file** ke folder subdomain, salin `config.example.php` → `config.php`, isi `DB_NAME`, `DB_USER`, `DB_PASS`.
-5. **Sambungkan SIKENDALI** (opsional, bisa belakangan): di *MySQL® Databases → Add User To Database*, tambahkan user SIKOPS ke database SIKENDALI dengan hak **SELECT** saja. Isi `SK_DB_NAME`, `SK_DB_USER`, `SK_DB_PASS`, `SK_URL` di `config.php`.
-6. Pastikan folder `uploads/` bisa ditulis (755/775).
-7. Buka subdomain → login **admin / admin123** → **segera ganti password** → menu *Pengguna*: buat akun Finance & Pimpinan.
+5. **Sambungkan SIKENDALI**: di *MySQL® Databases → Add User To Database*, tambahkan user SIKOPS ke database SIKENDALI dengan hak **SELECT** dan **UPDATE** (UPDATE hanya dipakai untuk menulis status bayar ke tabel `po`). Isi `SK_DB_NAME`, `SK_DB_USER`, `SK_DB_PASS`, `SK_URL` di `config.php`. Di SIKENDALI: Pengaturan → centang **Pembayaran PO dilakukan Finance Operasional di SIKOPS**.
+   - Ingin membatasi UPDATE hanya ke tabel `po`? Lewat phpMyAdmin → SQL: `GRANT SELECT ON dbsikendali.* TO 'usersikops'@'localhost'; GRANT UPDATE ON dbsikendali.po TO 'usersikops'@'localhost';`
+6. **Sambungkan Sistem Slip Gaji**: tambahkan user SIKOPS ke database slip gaji dengan hak **SELECT**, isi `GJ_DB_*` di `config.php`, lalu atur pemetaan departemen → akun di menu **Tarik Gaji**.
+7. Isi `APP_URL` (alamat SIKOPS), `APP_SECRET` (kunci acak ≥ 32 karakter, untuk tautan bukti bayar), `MAIL_FROM` (buat dulu di cPanel → Email Accounts), dan `CRON_KEY`.
+8. **Cron harian** (cPanel → Cron Jobs, sekali sehari mis. 06:00): `php /home/USERCPANEL/PATH-SIKOPS/cron.php` — menarik SIKENDALI & gaji, mengirim ulang status bayar yang gagal, backup database, dan email ringkasan.
+9. Pastikan folder `uploads/` dan `backups/` bisa ditulis (755/775).
+10. Buka subdomain → login **admin / admin123** → **segera ganti password** → menu *Pengguna*: buat akun Manager Keuangan, Finance & Pimpinan **beserta emailnya** → menu *Kas & Bank → Kelola rekening*: isi rekening & saldo awal.
 
 Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
 
@@ -44,7 +55,7 @@ Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
 2. Selama bulan berjalan: catat pengeluaran manual (gaji, operasional, kegiatan). Data belanja dapur & laundry masuk sendiri dari SIKENDALI.
 3. Akhir bulan: **Rekap Bulanan** → isi jumlah siswa → pastikan tidak ada pengajuan belum dibayar → **Tutup buku** → unduh Excel / cetak.
 
-Sudah memasang versi sebelumnya? Cukup unggah file baru; kolom pembayaran ditambahkan otomatis saat aplikasi dibuka (user database perlu izin ALTER).
+Sudah memasang versi sebelumnya? Cukup unggah file baru (jangan timpa `config.php`, tambahkan konstanta baru dari `config.example.php`). Tabel & kolom baru ditambahkan otomatis saat aplikasi dibuka (user database perlu izin CREATE & ALTER).
 
 ## Koreksi dari Excel September 2026
 Data awal sudah dihitung ulang oleh sistem, sehingga total berbeda dari Excel lama karena:

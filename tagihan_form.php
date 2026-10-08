@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'bulan' => $_POST['bulan'] ?? '', 'tanggal' => ($_POST['tanggal'] ?? '') ?: null, 'nama' => mb_substr(trim($_POST['nama'] ?? ''), 0, 200),
             'qty' => $qty, 'satuan' => mb_substr(trim($_POST['satuan'] ?? ''), 0, 30) ?: null, 'harga' => $harga, 'total' => (float)$total,
             'vendor' => mb_substr(trim($_POST['vendor'] ?? ''), 0, 150) ?: null, 'keterangan' => mb_substr(trim($_POST['keterangan'] ?? ''), 0, 200) ?: null,
+            'rekening_id' => (int)($_POST['rekening_id'] ?? 0) ?: null,
         ];
         if (!bulan_valid($form['bulan'])) throw new RuntimeException('Pilih bulan laporan.');
         if ($form['tanggal'] && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $form['tanggal'])) throw new RuntimeException('Tanggal tidak valid.');
@@ -93,7 +94,8 @@ require __DIR__ . '/inc/header.php';
       <div class="col-4"><label class="form-label">Harga satuan</label><input id="tg-harga" name="harga" class="form-control num-in" inputmode="decimal" value="<?= e(isi_angka($form['harga'])) ?>"></div>
       <div class="col-sm-6"><label class="form-label">Total tagihan</label><input id="tg-total" name="total" class="form-control num-in fw-semibold" inputmode="decimal" value="<?= e(isi_angka($form['total'])) ?>" required><div class="form-text">Otomatis dari qty × harga, atau isi langsung (mis. tagihan listrik).</div></div>
       <div class="col-sm-6"><label class="form-label">Vendor / penyedia</label><input name="vendor" class="form-control" value="<?= e($form['vendor']) ?>" placeholder="PLN, PT Sumber Rezeki Gasindo"></div>
-      <div class="col-12"><label class="form-label">Keterangan</label><input name="keterangan" class="form-control" value="<?= e($form['keterangan']) ?>"></div>
+      <div class="col-sm-6"><label class="form-label">Keterangan</label><input name="keterangan" class="form-control" value="<?= e($form['keterangan']) ?>"></div>
+      <div class="col-sm-6"><label class="form-label" for="tgrek">Dibayar dari</label><select id="tgrek" name="rekening_id" class="form-select"><?= opsi_rekening(isset($form['rekening_id']) && $form['rekening_id'] ? (int)$form['rekening_id'] : rek_default('rek_manual')) ?></select></div>
       <div class="col-12"><label class="form-label">Nota / bukti bayar</label><input type="file" name="lampiran[]" class="form-control" multiple accept=".jpg,.jpeg,.png,.webp,.pdf">
         <?php if ($lampiran): ?><div class="d-flex flex-wrap gap-2 mt-2"><?php foreach ($lampiran as $l): ?><span class="chip"><a href="lampiran.php?id=<?= $l['id'] ?>" target="_blank"><i class="bi bi-paperclip"></i><?= e($l['nama_asli']) ?></a><?php if (!$tutup): ?><button class="btn btn-link btn-sm p-0 text-danger" name="aksi" value="hapus_lampiran" formnovalidate onclick="this.form.lampiran_id.value=<?= $l['id'] ?>" aria-label="Hapus"><i class="bi bi-x"></i></button><?php endif; ?></span><?php endforeach; ?></div><input type="hidden" name="lampiran_id"><?php endif; ?>
       </div>

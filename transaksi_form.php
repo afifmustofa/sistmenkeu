@@ -62,12 +62,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!isset($akunAll[$akun])) throw new RuntimeException('Pilih akun biaya.');
                 q('UPDATE transaksi SET akun_id = ?, pos_id = ?, subkelompok = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
                   [$akun, (int)$akunAll[$akun]['pos_id'], mb_substr(trim($_POST['sub'][0] ?? ''), 0, 100) ?: null, mb_substr(trim($_POST['ket'][0] ?? ''), 0, 255) ?: null, $me['id'], now(), $id]);
+                riwayat($id, 'ubah', $trx);
             } else {
                 $b = baca_baris($_POST, 0, $akunAll, null, $bulan);
                 if (!$b) throw new RuntimeException('Isi uraian dan biaya.');
-                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
-                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $me['id'], now(), $id]);
+                $rek = (int)($_POST['rekening_id'] ?? 0) ?: null;
+                // diubah oleh Finance → perlu diverifikasi ulang; ditolak lalu diperbaiki → kembali menunggu
+                $verif = status_verif_baru() === 'ok' ? ($trx['status_verif'] === 'ditolak' ? 'ok' : $trx['status_verif']) : 'menunggu';
+                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, rekening_id = ?, status_verif = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
+                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $rek, $verif, $me['id'], now(), $id]);
             }
+            riwayat($id, 'ubah', $trx);
             $nl = simpan_lampiran_field('lampiran', 'transaksi', $id);
             log_act('Ubah pengeluaran ' . $trx['no_bukti'] . ($nl ? " (+$nl lampiran)" : ''), 'transaksi', $id);
             flash('Perubahan ' . $trx['no_bukti'] . ' tersimpan.');
@@ -87,16 +92,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idPertama = null;
         foreach ($baris as $b) {
             $no = nomor_baru('transaksi', 'no_bukti', $prefix);
-            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, sumber, dibuat_oleh, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], 'manual', $me['id'], now()]);
-            $idPertama ??= (int)db()->lastInsertId();
+            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, sumber, rekening_id, status_verif, dibuat_oleh, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], 'manual', (int)($_POST['rekening_id'] ?? 0) ?: null, status_verif_baru(), $me['id'], now()]);
+            $nid = (int)db()->lastInsertId(); $idPertama ??= $nid;
+            riwayat($nid, 'buat', null);
         }
         db()->commit();
         if (count($baris) === 1) simpan_lampiran_field('lampiran', 'transaksi', $idPertama);
         $tot = array_sum(array_column($baris, 'biaya'));
         log_act('Catat ' . count($baris) . ' pengeluaran ' . bulan_label($bulan) . ' (' . rupiah($tot) . ')', 'transaksi', $idPertama);
-        flash(count($baris) . ' pengeluaran tersimpan, total ' . rupiah($tot) . '.');
+        flash(count($baris) . ' pengeluaran tersimpan, total ' . rupiah($tot) . '.' . (status_verif_baru() === 'menunggu' ? ' Menunggu verifikasi Manager Keuangan.' : ''));
+        if (status_verif_baru() === 'menunggu') notif_verifikasi_baru(count($baris), $tot);
         redirect($aksi === 'lagi' ? 'transaksi_form.php?pos=' . $posPilih . '&bulan=' . $bulan : 'transaksi.php?bulan=' . $bulan . ($posPilih ? '&pos=' . $posPilih : ''));
     } catch (RuntimeException $e) {
         if (db()->inTransaction()) db()->rollBack();
@@ -139,6 +146,8 @@ require __DIR__ . '/inc/header.php';
 <?php if ($tutup): ?><div class="alert alert-warning"><i class="bi bi-lock-fill me-1"></i>Bulan ini sudah <b>tutup buku</b>. Data tidak bisa diubah sampai Superadmin membuka kembali periode di menu Rekap Bulanan.</div><?php endif; ?>
 <?php if ($dariSk): ?><div class="alert alert-info"><i class="bi bi-link-45deg me-1"></i>Data ini berasal dari <b>SIKENDALI</b> (<?= e($trx['sumber_info']) ?>). Nominal, tanggal, dan uraian mengikuti SIKENDALI dan diperbarui otomatis saat ditarik. Di sini Anda hanya bisa memindah akun/sub-kelompok dan menambah catatan.<?php if ($trx['sumber'] === 'sk_pengajuan'): ?> Status pembayaran: <?= chip_bayar($trx) ?> · <a href="bayar.php?id=<?= $id ?>"><?= $trx['status_bayar'] === 'belum' ? 'Bayar & unggah bukti' : 'Lihat pembayaran' ?></a><?php endif; ?></div><?php endif; ?>
 
+<?php if ($trx && $trx['status_verif'] === 'ditolak'): ?><div class="alert alert-danger"><i class="bi bi-arrow-return-left me-1"></i><b>Dikembalikan Manager Keuangan untuk diperbaiki:</b> <?= e($trx['verif_catatan'] ?: '-') ?>. Setelah disimpan, data akan diverifikasi ulang.</div>
+<?php elseif ($trx && $trx['status_verif'] === 'menunggu'): ?><div class="alert alert-warning py-2"><i class="bi bi-hourglass-split me-1"></i>Menunggu verifikasi Manager Keuangan.</div><?php endif; ?>
 <form method="post" enctype="multipart/form-data" data-calc data-total="#grand-total">
   <?= csrf_field() ?>
   <input type="hidden" name="kembali" value="<?= e($kembali) ?>">
@@ -147,36 +156,37 @@ require __DIR__ . '/inc/header.php';
     <div class="row g-3">
       <div class="col-sm-4 col-lg-3"><label class="form-label">Bulan laporan</label><?= select_bulan('bulan', $bulan, $dariSk ? 'disabled' : '') ?><?php if ($dariSk): ?><input type="hidden" name="bulan" value="<?= e($bulan) ?>"><?php endif; ?></div>
       <?php if (!$trx): ?>
-      <div class="col-sm-8 col-lg-5"><label class="form-label">Pos</label>
+      <div class="col-sm-8 col-lg-4"><label class="form-label">Pos</label>
         <select name="pos_id" class="form-select" data-pos-filter>
           <option value="">Semua pos (pilih akun per baris)</option>
           <?php foreach ($posAll as $p) if ($p['aktif'] || (int)$p['id'] === $posPilih): ?><option value="<?= $p['id'] ?>"<?= (int)$p['id'] === $posPilih ? ' selected' : '' ?>><?= e($p['nama']) ?></option><?php endif; ?>
         </select></div>
       <?php endif; ?>
-      <div class="col-lg-4 d-flex align-items-end justify-content-lg-end"><span class="pill-sum">Total <span id="grand-total" class="tnum">Rp 0</span></span></div>
+      <?php if (!$dariSk && daftar_rekening()): ?><div class="col-sm-6 col-lg-<?= $trx ? '5' : '2' ?>"><label class="form-label" for="rekid">Dibayar dari</label><select id="rekid" name="rekening_id" class="form-select"><?= opsi_rekening($trx ? ($trx['rekening_id'] ? (int)$trx['rekening_id'] : null) : rek_default('rek_manual'), '— belum ditentukan —') ?></select></div><?php endif; ?>
+      <div class="col-lg-<?= $trx ? '4' : '2' ?> d-flex align-items-end justify-content-lg-end"><span class="pill-sum">Total <span id="grand-total" class="tnum">Rp 0</span></span></div>
     </div>
   </div></div>
 
   <div class="card mb-3"><div class="card-body">
     <div class="table-responsive">
-    <table class="table table-sm align-middle form-grid-rows" id="tbl-baris" style="min-width:1450px">
+    <table class="table table-sm align-middle form-grid-rows form-baris" id="tbl-baris">
       <thead><tr><th style="width:230px">Akun biaya</th><th style="width:140px">Sub-kelompok</th><th style="width:130px">Tanggal</th><th style="min-width:260px">Uraian</th><th style="width:70px">Qty</th><th style="width:80px">Satuan</th><th style="width:115px">Harga</th><th style="width:58px">%</th><th style="width:125px">Biaya</th><th style="width:110px">Oleh</th><th style="width:140px">Vendor / Toko</th><th style="width:130px">Keterangan</th><?php if (!$trx): ?><th></th><?php endif; ?></tr></thead>
       <tbody>
       <?php foreach ($rowsForm as $r): $ro = $dariSk ? 'readonly' : ''; ?>
         <tr>
-          <td><select name="akun[]" class="form-select f-akun" required data-autopick="<?= $r['akun_id'] ? '0' : '1' ?>"><option value="">— pilih —</option><?= opsi_akun($r['akun_id'] ?: null) ?></select></td>
-          <td><input name="sub[]" class="form-control f-sub" list="dl-sub" value="<?= e($r['subkelompok']) ?>" placeholder="opsional"></td>
-          <td><input name="tanggal[]" type="date" class="form-control f-tanggal" value="<?= e($r['tanggal']) ?>" <?= $ro ?>></td>
-          <td><input name="uraian[]" class="form-control f-uraian" value="<?= e($r['uraian']) ?>" placeholder="mis. Pembelian sabun cuci piring" <?= $ro ?>></td>
-          <td><input name="qty[]" class="form-control num-in f-qty" inputmode="decimal" value="<?= e($r['qty']) ?>" <?= $ro ?>></td>
-          <td><input name="satuan[]" class="form-control" list="dl-satuan" value="<?= e($r['satuan']) ?>" <?= $ro ?>></td>
-          <td><input name="harga[]" class="form-control num-in f-harga" inputmode="decimal" value="<?= e($r['harga']) ?>" <?= $ro ?>></td>
-          <td><input name="persen[]" class="form-control num-in f-persen" inputmode="decimal" value="<?= e($r['persen']) ?>" placeholder="100" <?= $ro ?>></td>
-          <td><input name="biaya[]" class="form-control num-in f-biaya fw-semibold" inputmode="decimal" value="<?= e($r['biaya']) ?>" <?= $ro ?>></td>
-          <td><input name="pic[]" class="form-control f-pic" list="dl-pic" value="<?= e($r['pic']) ?>" <?= $ro ?>></td>
-          <td><input name="vendor[]" class="form-control" list="dl-vendor" value="<?= e($r['vendor']) ?>" <?= $ro ?>></td>
-          <td><input name="ket[]" class="form-control" value="<?= e($r['keterangan']) ?>"></td>
-          <?php if (!$trx): ?><td><button type="button" class="btn btn-sm btn-light del-row" aria-label="Hapus baris"><i class="bi bi-x-lg"></i></button></td><?php endif; ?>
+          <td data-label="Akun biaya"><select name="akun[]" class="form-select f-akun" required data-autopick="<?= $r['akun_id'] ? '0' : '1' ?>"><option value="">— pilih —</option><?= opsi_akun($r['akun_id'] ?: null) ?></select></td>
+          <td data-label="Sub-kelompok"><input name="sub[]" class="form-control f-sub" list="dl-sub" value="<?= e($r['subkelompok']) ?>" placeholder="opsional"></td>
+          <td data-label="Tanggal"><input name="tanggal[]" type="date" class="form-control f-tanggal" value="<?= e($r['tanggal']) ?>" <?= $ro ?>></td>
+          <td data-label="Uraian"><input name="uraian[]" class="form-control f-uraian" value="<?= e($r['uraian']) ?>" placeholder="mis. Pembelian sabun cuci piring" <?= $ro ?>></td>
+          <td data-label="Qty"><input name="qty[]" class="form-control num-in f-qty" inputmode="decimal" value="<?= e($r['qty']) ?>" <?= $ro ?>></td>
+          <td data-label="Satuan"><input name="satuan[]" class="form-control" list="dl-satuan" value="<?= e($r['satuan']) ?>" <?= $ro ?>></td>
+          <td data-label="Harga"><input name="harga[]" class="form-control num-in f-harga" inputmode="decimal" value="<?= e($r['harga']) ?>" <?= $ro ?>></td>
+          <td data-label="%"><input name="persen[]" class="form-control num-in f-persen" inputmode="decimal" value="<?= e($r['persen']) ?>" placeholder="100" <?= $ro ?>></td>
+          <td data-label="Biaya"><input name="biaya[]" class="form-control num-in f-biaya fw-semibold" inputmode="decimal" value="<?= e($r['biaya']) ?>" <?= $ro ?>></td>
+          <td data-label="Oleh"><input name="pic[]" class="form-control f-pic" list="dl-pic" value="<?= e($r['pic']) ?>" <?= $ro ?>></td>
+          <td data-label="Vendor / Toko"><input name="vendor[]" class="form-control" list="dl-vendor" value="<?= e($r['vendor']) ?>" <?= $ro ?>></td>
+          <td data-label="Keterangan"><input name="ket[]" class="form-control" value="<?= e($r['keterangan']) ?>"></td>
+          <?php if (!$trx): ?><td class="td-aksi"><button type="button" class="btn btn-sm btn-light del-row" aria-label="Hapus baris"><i class="bi bi-x-lg"></i></button></td><?php endif; ?>
         </tr>
       <?php endforeach; ?>
       </tbody>
@@ -208,4 +218,17 @@ require __DIR__ . '/inc/header.php';
 <datalist id="dl-vendor"><?php foreach ($dlVendor as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>
 <datalist id="dl-pic"><?php foreach ($dlPic as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>
 <datalist id="dl-satuan"><?php foreach ($dlSatuan as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>
+<?php if ($trx): $riw = rows('SELECT r.*, u.nama FROM transaksi_riwayat r LEFT JOIN users u ON u.id = r.user_id WHERE r.transaksi_id = ? ORDER BY r.id DESC LIMIT 30', [$id]); if ($riw): $akunNm = array_map(fn($a) => $a['nama'], $akunAll); ?>
+<div class="card mt-3"><div class="card-body">
+  <div class="card-title-row"><h2><i class="bi bi-clock-history me-1"></i>Riwayat perubahan</h2></div>
+  <?php foreach ($riw as $r): $lama = json_decode((string)$r['data_lama'], true) ?: []; $baru = json_decode((string)$r['data_baru'], true) ?: []; ?>
+    <div class="py-2 border-bottom small">
+      <div><b><?= e(RIWAYAT_AKSI[$r['aksi']] ?? $r['aksi']) ?></b> · <?= e($r['nama'] ?? 'Sistem') ?> · <span class="text-body-secondary"><?= tgl($r['created_at'], true) ?></span></div>
+      <?php foreach (array_unique(array_merge(array_keys($lama), array_keys($baru))) as $k): if ($r['aksi'] === 'buat' && in_array($k, ['status_bayar', 'persen'], true)) continue; $fmt = fn($v) => $v === null || $v === '' ? '–' : ($k === 'akun_id' ? ($akunNm[(int)$v] ?? $v) : (in_array($k, ['biaya', 'harga', 'nominal_bayar'], true) ? rupiah($v) : $v)); ?>
+        <div class="text-body-secondary"><?= e(RIWAYAT_LABEL[$k] ?? $k) ?>: <?php if ($r['aksi'] !== 'buat'): ?><s><?= e($fmt($lama[$k] ?? null)) ?></s> → <?php endif; ?><span class="text-body"><?= e($fmt($baru[$k] ?? null)) ?></span></div>
+      <?php endforeach; ?>
+    </div>
+  <?php endforeach; ?>
+</div></div>
+<?php endif; endif; ?>
 <?php require __DIR__ . '/inc/footer.php';

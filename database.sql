@@ -3,6 +3,7 @@
 --  Import file ini lewat phpMyAdmin (cPanel) ke database yang sudah dibuat.
 --  Login awal: admin / admin123  (SEGERA ganti password setelah login)
 --  Sesudah ini (opsional) import data_awal_september_2026.sql untuk data September dari Excel.
+--  Tabel tambahan (kas & bank, verifikasi, kendaraan, gaji, notifikasi) dibuat otomatis saat aplikasi pertama dibuka.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -12,7 +13,7 @@ CREATE TABLE users (
   username VARCHAR(50) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   nama VARCHAR(100) NOT NULL,
-  role VARCHAR(20) NOT NULL,                  -- admin | finance | pimpinan
+  role VARCHAR(20) NOT NULL,                  -- admin | manager | finance | pimpinan
   aktif TINYINT NOT NULL DEFAULT 1,
   created_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

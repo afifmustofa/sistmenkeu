@@ -8,13 +8,14 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // ---------- Konstanta ----------
-const ROLES = ['admin' => 'Superadmin', 'finance' => 'Finance Operasional', 'pimpinan' => 'Pimpinan'];
+const ROLES = ['admin' => 'Superadmin', 'manager' => 'Manager Keuangan', 'finance' => 'Finance Operasional', 'pimpinan' => 'Pimpinan'];
 const BULAN = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const SUMBER = [
     'manual'       => ['Input manual', 'muted', 'bi-pencil'],
     'tagihan'      => ['Tagihan bersama', 'info', 'bi-diagram-3'],
     'sk_pengajuan' => ['SIKENDALI · Pengajuan dana', 'ok', 'bi-link-45deg'],
     'sk_kas'       => ['SIKENDALI · Kas kecil', 'ok', 'bi-link-45deg'],
+    'gaji'         => ['Sistem Slip Gaji', 'ok', 'bi-people'],
 ];
 const JENIS_POS = ['rutin' => 'Rutin bulanan', 'kegiatan' => 'Kegiatan / acara'];
 const PER_SISWA = ['' => 'Tidak dihitung', 'hari' => 'Per siswa per hari', 'bulan' => 'Per siswa per bulan'];
@@ -210,6 +211,55 @@ function hapus_lampiran_ref(string $tipe, int $id): void {
     q('DELETE FROM lampiran WHERE ref_tipe = ? AND ref_id = ?', [$tipe, $id]);
 }
 
+// ---------- Verifikasi & riwayat ----------
+const VERIF = ['menunggu' => ['menunggu verifikasi', 'warn'], 'ok' => ['terverifikasi', 'ok'], 'ditolak' => ['perlu diperbaiki', 'bad']];
+function wajib_verifikasi(): bool { return pengaturan('wajib_verifikasi', '1') === '1'; }
+/** Status verifikasi untuk data yang baru dicatat/diubah oleh pengguna saat ini. */
+function status_verif_baru(): string { return (wajib_verifikasi() && role() === 'finance') ? 'menunggu' : 'ok'; }
+function chip_verif(string $s): string { if ($s === 'ok') return ''; [$l, $c] = VERIF[$s] ?? [$s, 'muted']; return '<span class="status ' . $c . '">' . e($l) . '</span>'; }
+const RIWAYAT_AKSI = ['buat' => 'Dicatat', 'ubah' => 'Diubah', 'hapus' => 'Dihapus', 'bayar' => 'Dibayar', 'ubah_bayar' => 'Pembayaran diubah', 'batal_bayar' => 'Pembayaran dibatalkan',
+    'selesai_cash' => 'Uang cash diselesaikan', 'verif' => 'Diverifikasi', 'tolak' => 'Dikembalikan untuk diperbaiki', 'sinkron' => 'Diperbarui dari SIKENDALI'];
+const RIWAYAT_LABEL = ['bulan' => 'Bulan', 'tanggal' => 'Tanggal', 'pos_id' => 'Pos', 'akun_id' => 'Akun', 'subkelompok' => 'Sub-kelompok', 'uraian' => 'Uraian', 'qty' => 'Qty', 'satuan' => 'Satuan',
+    'harga' => 'Harga', 'persen' => '%', 'biaya' => 'Biaya', 'pic' => 'Oleh', 'vendor' => 'Vendor', 'keterangan' => 'Keterangan', 'rekening_id' => 'Rekening', 'status_bayar' => 'Status bayar',
+    'tgl_bayar' => 'Tgl bayar', 'metode_bayar' => 'Metode', 'nominal_bayar' => 'Nominal bayar', 'status_verif' => 'Verifikasi', 'verif_catatan' => 'Catatan verifikasi'];
+const RIWAYAT_KOLOM = ['bulan', 'tanggal', 'pos_id', 'akun_id', 'subkelompok', 'uraian', 'qty', 'satuan', 'harga', 'persen', 'biaya', 'pic', 'vendor', 'keterangan', 'rekening_id', 'status_bayar', 'tgl_bayar', 'metode_bayar', 'nominal_bayar', 'status_verif', 'verif_catatan'];
+/** Catat riwayat perubahan transaksi (nilai sebelum & sesudah, hanya kolom yang berubah). */
+function riwayat(int $id, string $aksi, ?array $lama, ?array $baru = null): void {
+    if ($baru === null && $aksi !== 'hapus') $baru = row('SELECT * FROM transaksi WHERE id = ?', [$id]);
+    $a = []; $b = [];
+    foreach (RIWAYAT_KOLOM as $k) {
+        $x = $lama[$k] ?? null; $y = $baru[$k] ?? null;
+        if ($lama && $baru && (string)$x === (string)$y) continue;
+        if ($lama) $a[$k] = $x; if ($baru) $b[$k] = $y;
+    }
+    if ($lama && $baru && !$a && !$b) return;
+    q('INSERT INTO transaksi_riwayat (transaksi_id, aksi, data_lama, data_baru, user_id, created_at) VALUES (?,?,?,?,?,?)',
+      [$id, $aksi, $a ? json_encode($a, JSON_UNESCAPED_UNICODE) : null, $b ? json_encode($b, JSON_UNESCAPED_UNICODE) : null, $_SESSION['uid'] ?? null, now()]);
+}
+
+// ---------- Rekening kas & bank ----------
+function daftar_rekening(bool $hanyaAktif = true): array { return rows('SELECT * FROM rekening' . ($hanyaAktif ? ' WHERE aktif = 1' : '') . ' ORDER BY urutan, id'); }
+function label_rekening(array $r): string { return $r['nama'] . ($r['no_rekening'] ? ' · ' . $r['no_rekening'] : ''); }
+function opsi_rekening(?int $pilih, string $kosong = '— belum ditentukan —'): string {
+    $h = '<option value="">' . e($kosong) . '</option>';
+    foreach (daftar_rekening(false) as $r) if ($r['aktif'] || (int)$r['id'] === $pilih) $h .= '<option value="' . $r['id'] . '"' . ((int)$r['id'] === $pilih ? ' selected' : '') . '>' . e(label_rekening($r)) . '</option>';
+    return $h;
+}
+function rek_default(string $kunci): ?int { $v = (int)pengaturan($kunci, '0'); return $v ?: null; }
+/** Tanggal efektif uang keluar dari rekening. */
+const SQL_TGL_KELUAR = 'COALESCE(t.tgl_bayar, t.tanggal, CONCAT(t.bulan, \'-01\'))';
+/** Saldo rekening per akhir tanggal $sampai (inklusif). */
+function saldo_rekening(array $r, string $sampai): float {
+    $id = (int)$r['id']; $awal = $r['tgl_saldo_awal'];
+    if ($sampai < $awal) return 0.0;
+    $masuk = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'masuk' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
+    $pindahKeluar = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'pindah' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
+    $pindahMasuk = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'pindah' AND ke_rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
+    $keluarLain = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'keluar' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
+    $keluar = (float)val('SELECT COALESCE(SUM(COALESCE(t.nominal_bayar, t.biaya)),0) FROM transaksi t WHERE t.rekening_id = ? AND t.status_bayar = \'dibayar\' AND ' . SQL_TGL_KELUAR . ' BETWEEN ? AND ?', [$id, $awal, $sampai]);
+    return (float)$r['saldo_awal'] + $masuk + $pindahMasuk - $pindahKeluar - $keluarLain - $keluar;
+}
+
 // ---------- Pembayaran ----------
 function belum_dibayar(): array {
     return ['n' => (int)val("SELECT COUNT(*) FROM transaksi WHERE status_bayar = 'belum'"), 'total' => (float)val("SELECT COALESCE(SUM(biaya),0) FROM transaksi WHERE status_bayar = 'belum'")];
@@ -217,6 +267,7 @@ function belum_dibayar(): array {
 function chip_bayar(array $t): string {
     if (($t['status_bayar'] ?? 'dibayar') === 'belum') return '<span class="status warn">belum dibayar</span>';
     if ($t['sumber'] !== 'sk_pengajuan') return '';
+    if (($t['metode_bayar'] ?? '') === 'Tunai' && !str_contains((string)($t['catatan_bayar'] ?? ''), 'Cash ')) return '<span class="status ok" title="Uang cash sudah diserahkan ke Procurement">cash diserahkan</span>';
     $sel = $t['nominal_bayar'] !== null ? (float)$t['nominal_bayar'] - (float)$t['biaya'] : 0;
     return '<span class="status ok" title="Dibayar ' . e(tgl($t['tgl_bayar'])) . '">lunas</span>' . (abs($sel) > 0.5 ? ' <span class="status bad" title="Nominal dibayar berbeda dengan nominal pengajuan">selisih ' . rupiah($sel) . '</span>' : '');
 }
@@ -282,3 +333,5 @@ function salam(): string {
 
 require_once __DIR__ . '/laporan.php';
 require_once __DIR__ . '/sikendali.php';
+require_once __DIR__ . '/notif.php';
+require_once __DIR__ . '/gaji.php';

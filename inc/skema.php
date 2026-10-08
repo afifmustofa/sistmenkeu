@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 2;
+const SKEMA_VERSI = 3;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -21,6 +21,58 @@ const SKEMA_LANGKAH = [
             "UPDATE transaksi SET metode_bayar = 'Kas kecil', tgl_bayar = tanggal, nominal_bayar = biaya WHERE sumber = 'sk_kas' AND tgl_bayar IS NULL",
         ],
     ],
+    3 => [   // Kas & bank, verifikasi Manager, riwayat perubahan, kendaraan, gaji, notifikasi, tulis balik SIKENDALI
+        'tabel' => [
+            "CREATE TABLE IF NOT EXISTS rekening (
+               id INT AUTO_INCREMENT PRIMARY KEY, nama VARCHAR(100) NOT NULL, jenis VARCHAR(10) NOT NULL DEFAULT 'bank',
+               bank VARCHAR(60) NULL, no_rekening VARCHAR(40) NULL, atas_nama VARCHAR(120) NULL,
+               saldo_awal DECIMAL(15,2) NOT NULL DEFAULT 0, tgl_saldo_awal DATE NOT NULL, urutan INT NOT NULL DEFAULT 0, aktif TINYINT NOT NULL DEFAULT 1
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS kas_mutasi (
+               id INT AUTO_INCREMENT PRIMARY KEY, no_bukti VARCHAR(40) NOT NULL, jenis VARCHAR(10) NOT NULL,
+               tanggal DATE NOT NULL, rekening_id INT NOT NULL, ke_rekening_id INT NULL,
+               sumber VARCHAR(150) NULL, uraian VARCHAR(255) NOT NULL, nominal DECIMAL(15,2) NOT NULL,
+               dibuat_oleh INT NULL, created_at DATETIME NULL,
+               INDEX idx_rek (rekening_id, tanggal), INDEX idx_ke (ke_rekening_id, tanggal)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS saldo_bank (
+               rekening_id INT NOT NULL, bulan CHAR(7) NOT NULL, saldo DECIMAL(15,2) NOT NULL, catatan VARCHAR(255) NULL,
+               dicatat_oleh INT NULL, dicatat_at DATETIME NULL, PRIMARY KEY (rekening_id, bulan)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS transaksi_riwayat (
+               id INT AUTO_INCREMENT PRIMARY KEY, transaksi_id INT NOT NULL, aksi VARCHAR(30) NOT NULL,
+               data_lama TEXT NULL, data_baru TEXT NULL, user_id INT NULL, created_at DATETIME NULL, INDEX idx_trx (transaksi_id)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS kendaraan (
+               id INT AUTO_INCREMENT PRIMARY KEY, nama VARCHAR(100) NOT NULL, nopol VARCHAR(20) NULL, catatan VARCHAR(255) NULL, aktif TINYINT NOT NULL DEFAULT 1
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS gaji_map (
+               id INT AUTO_INCREMENT PRIMARY KEY, perusahaan_id INT NOT NULL, departemen VARCHAR(100) NOT NULL DEFAULT '', akun_id INT NULL,
+               UNIQUE KEY uq_map (perusahaan_id, departemen)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS notifikasi_log (
+               id INT AUTO_INCREMENT PRIMARY KEY, kunci VARCHAR(120) NOT NULL, tujuan VARCHAR(255) NOT NULL, subjek VARCHAR(255) NOT NULL,
+               status VARCHAR(10) NOT NULL, created_at DATETIME NULL, INDEX idx_kunci (kunci)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+        'kolom' => [
+            ['users', 'email', 'VARCHAR(150) NULL'],
+            ['transaksi', 'rekening_id', 'INT NULL'],
+            ['transaksi', 'status_verif', "VARCHAR(10) NOT NULL DEFAULT 'ok'"],
+            ['transaksi', 'verif_oleh', 'INT NULL'],
+            ['transaksi', 'verif_at', 'DATETIME NULL'],
+            ['transaksi', 'verif_catatan', 'VARCHAR(255) NULL'],
+            ['transaksi', 'kendaraan_id', 'INT NULL'],
+            ['transaksi', 'km', 'INT NULL'],
+            ['transaksi', 'sk_tulis', 'VARCHAR(10) NULL'],
+            ['transaksi', 'sk_tulis_pesan', 'VARCHAR(255) NULL'],
+            ['tagihan', 'rekening_id', 'INT NULL'],
+        ],
+        'data' => [
+            "INSERT IGNORE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '1'), ('bayar_tulis_sikendali', '1'), ('notif_email', '1'),
+               ('map_kend_bensin', '27'), ('map_kend_etoll', '29'), ('map_kend_servis', '28'), ('map_kend_steam', '30'), ('map_kend_pajak', '31'), ('map_kend_parkir', '27'), ('map_kend_lain', '27')",
+        ],
+    ],
 ];
 
 function skema_ada_kolom(PDO $pdo, string $tabel, string $kolom): bool {
@@ -34,6 +86,7 @@ function skema_pastikan(PDO $pdo): void {
     if ($v >= SKEMA_VERSI) return;
     foreach (SKEMA_LANGKAH as $n => $l) {
         if ($n <= $v) continue;
+        foreach ($l['tabel'] ?? [] as $sql) $pdo->exec($sql);
         foreach ($l['kolom'] ?? [] as [$t, $k, $def]) if (!skema_ada_kolom($pdo, $t, $k)) $pdo->exec("ALTER TABLE $t ADD COLUMN $k $def");
         foreach ($l['data'] ?? [] as $sql) $pdo->exec($sql);
         $pdo->prepare("REPLACE INTO pengaturan (kunci, nilai) VALUES ('skema_versi', ?)")->execute([(string)$n]);

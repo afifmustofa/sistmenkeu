@@ -77,7 +77,7 @@ require __DIR__ . '/inc/header.php';
         <td class="text-nowrap"><?= tgl_pendek($t['tgl_bayar']) ?><div class="sub"><?= e($t['pembayar']) ?></div></td>
         <td><span class="fw-medium"><?= e($t['uraian']) ?></span><div class="sub"><?= e($t['no_bukti']) ?> · <?= e($t['pos_nama']) ?></div></td>
         <td class="small"><?= e($t['vendor']) ?><div class="sub"><?= e($t['rekening_bayar']) ?></div></td>
-        <td class="num-col fw-semibold"><?= rupiah($t['nominal_bayar'] ?? $t['biaya']) ?><div><?= chip_bayar($t) ?></div></td>
+        <td class="num-col fw-semibold"><?= rupiah($t['nominal_bayar'] ?? $t['biaya']) ?><div><?= chip_bayar($t) ?><?= $t['sk_tulis'] === 'gagal' ? ' <span class="status bad" title="' . e($t['sk_tulis_pesan']) . '">belum terkirim ke SIKENDALI</span>' : '' ?></div></td>
         <td class="small"><?= e($t['metode_bayar']) ?></td>
         <td><?= $t['n_bukti'] ? '<span class="chip"><i class="bi bi-paperclip"></i>' . $t['n_bukti'] . ' file</span>' : '<span class="status bad">belum ada</span>' ?></td>
         <td class="text-end"><a href="bayar.php?id=<?= $t['id'] ?>" class="btn btn-sm btn-light">Lihat</a></td>

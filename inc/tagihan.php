@@ -22,24 +22,24 @@ function simpan_tagihan(?int $id, array $d, array $alok, int $uid): int {
             $lama = row('SELECT * FROM tagihan WHERE id = ?', [$id]);
             if (!$lama) throw new RuntimeException('Tagihan tidak ditemukan.');
             wajib_buka($lama['bulan']);
-            q('UPDATE tagihan SET bulan=?, tanggal=?, nama=?, qty=?, satuan=?, harga=?, total=?, vendor=?, keterangan=? WHERE id=?',
-              [$d['bulan'], $d['tanggal'], $d['nama'], $d['qty'], $d['satuan'], $d['harga'], $d['total'], $d['vendor'], $d['keterangan'], $id]);
+            q('UPDATE tagihan SET bulan=?, tanggal=?, nama=?, qty=?, satuan=?, harga=?, total=?, vendor=?, keterangan=?, rekening_id=? WHERE id=?',
+              [$d['bulan'], $d['tanggal'], $d['nama'], $d['qty'], $d['satuan'], $d['harga'], $d['total'], $d['vendor'], $d['keterangan'], $d['rekening_id'] ?? null, $id]);
             q('DELETE FROM transaksi WHERE tagihan_id = ?', [$id]);
             $no = $lama['no_tagihan'];
         } else {
             $no = nomor_baru('tagihan', 'no_tagihan', 'TGH-' . str_replace('-', '', substr($d['bulan'], 2)) . '-');
-            q('INSERT INTO tagihan (no_tagihan, bulan, tanggal, nama, qty, satuan, harga, total, vendor, keterangan, dibuat_oleh, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$no, $d['bulan'], $d['tanggal'], $d['nama'], $d['qty'], $d['satuan'], $d['harga'], $d['total'], $d['vendor'], $d['keterangan'], $uid, now()]);
+            q('INSERT INTO tagihan (no_tagihan, bulan, tanggal, nama, qty, satuan, harga, total, vendor, keterangan, rekening_id, dibuat_oleh, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$no, $d['bulan'], $d['tanggal'], $d['nama'], $d['qty'], $d['satuan'], $d['harga'], $d['total'], $d['vendor'], $d['keterangan'], $d['rekening_id'] ?? null, $uid, now()]);
             $id = (int)db()->lastInsertId();
         }
         $sisa = round($d['total'] * $sp / 100, 2); $n = count($alok);
         foreach (array_values($alok) as $i => [$aid, $p]) {
             $b = $i === $n - 1 ? $sisa : round($d['total'] * $p / 100, 2);   // baris terakhir menyerap selisih pembulatan
             $sisa = round($sisa - $b, 2);
-            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, uraian, qty, satuan, harga, persen, biaya, vendor, keterangan, sumber, tagihan_id, dibuat_oleh, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, uraian, qty, satuan, harga, persen, biaya, vendor, keterangan, sumber, tagihan_id, rekening_id, status_verif, dibuat_oleh, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
               [$no, $d['bulan'], $d['tanggal'], $akun[$aid], $aid, mb_substr($d['nama'], 0, 255), $d['qty'], $d['satuan'], $d['harga'], $p, $b, $d['vendor'],
-               mb_substr('Porsi ' . angka($p) . '% dari ' . rupiah($d['total']) . ($d['keterangan'] ? ' · ' . $d['keterangan'] : ''), 0, 255), 'tagihan', $id, $uid, now()]);
+               mb_substr('Porsi ' . angka($p) . '% dari ' . rupiah($d['total']) . ($d['keterangan'] ? ' · ' . $d['keterangan'] : ''), 0, 255), 'tagihan', $id, $d['rekening_id'] ?? null, $d['status_verif'] ?? status_verif_baru(), $uid, now()]);
         }
         if ($own) db()->commit();
     } catch (Throwable $e) { if ($own) db()->rollBack(); throw $e; }

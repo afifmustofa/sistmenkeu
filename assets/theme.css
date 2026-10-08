@@ -275,3 +275,20 @@ tr.baris-tagihan td:first-child { box-shadow: inset 3px 0 0 var(--info); }
   .table-wrap { border: 0; padding: 0; }
   a { color: inherit !important; }
 }
+
+/* Form pengeluaran: tabel lebar di layar besar, kartu bertumpuk di HP */
+.form-baris { min-width: 1450px; }
+.form-baris td[data-label="Uraian"] { min-width: 260px; }
+@media (max-width: 767.98px) {
+  .form-baris { min-width: 0; }
+  .form-baris thead { display: none; }
+  .form-baris tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px; margin-bottom: 12px; background: var(--soft); border-radius: 14px; position: relative; }
+  .form-baris tbody td { display: block; padding: 0 !important; border: 0; }
+  .form-baris tbody td::before { content: attr(data-label); display: block; font-size: .74rem; color: var(--muted); margin-bottom: 2px; }
+  .form-baris td[data-label="Akun biaya"], .form-baris td[data-label="Uraian"], .form-baris td[data-label="Vendor / Toko"], .form-baris td[data-label="Keterangan"] { grid-column: 1 / -1; }
+  .form-baris td[data-label="Uraian"] { min-width: 0; }
+  .form-baris .form-control, .form-baris .form-select { background: #fff; }
+  .form-baris td.td-aksi { position: absolute; top: 6px; right: 6px; }
+  .form-baris td.td-aksi::before { content: none; }
+  .table-responsive:has(.form-baris) { overflow: visible; }
+}
