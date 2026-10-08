@@ -11,7 +11,6 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 | **Kas & Bank** | Rekening bank & kas tunai dengan saldo awal, **dana masuk** (dropping yayasan), **pindah dana**, buku kas per rekening dengan saldo berjalan, dan **pencocokan dengan rekening koran** (selisih langsung terlihat). Excel arus kas |
 | **Verifikasi** | Pengeluaran yang dicatat/diubah Finance diperiksa **Manager Keuangan** (verifikasi / kembalikan dengan catatan). Tutup buku hanya bisa bila semua sudah terverifikasi. Setiap transaksi punya **riwayat perubahan** (nilai sebelum → sesudah, siapa, kapan) |
 | **Tarik Gaji** | Total gaji per perusahaan & departemen dari **Sistem Slip Gaji** (periode final) dicatat otomatis ke akun yang dipetakan (mis. Dapur › Biaya Gaji). Pilih take home pay atau total penerimaan |
-| **Kendaraan** | Bensin, e-toll, servis, steam, pajak per mobil + km & liter → konsumsi km/l; otomatis masuk akun Biaya Transportasi |
 | **Notifikasi email** | Pengajuan baru menunggu dibayar, input menunggu verifikasi, pengeluaran dikembalikan, tutup buku, ringkasan harian |
 | **Backup** | Unduh database (.sql.gz) & semua lampiran (.zip); backup harian otomatis lewat cron (14 terakhir disimpan) |
 | **Pengeluaran** | Daftar semua transaksi + filter (pos, akun, sumber, cari) + Excel |

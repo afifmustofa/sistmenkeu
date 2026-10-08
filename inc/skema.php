@@ -21,7 +21,7 @@ const SKEMA_LANGKAH = [
             "UPDATE transaksi SET metode_bayar = 'Kas kecil', tgl_bayar = tanggal, nominal_bayar = biaya WHERE sumber = 'sk_kas' AND tgl_bayar IS NULL",
         ],
     ],
-    3 => [   // Kas & bank, verifikasi Manager, riwayat perubahan, kendaraan, gaji, notifikasi, tulis balik SIKENDALI
+    3 => [   // Kas & bank, verifikasi Manager, riwayat perubahan, gaji, notifikasi, tulis balik SIKENDALI
         'tabel' => [
             "CREATE TABLE IF NOT EXISTS rekening (
                id INT AUTO_INCREMENT PRIMARY KEY, nama VARCHAR(100) NOT NULL, jenis VARCHAR(10) NOT NULL DEFAULT 'bank',
@@ -43,9 +43,6 @@ const SKEMA_LANGKAH = [
                id INT AUTO_INCREMENT PRIMARY KEY, transaksi_id INT NOT NULL, aksi VARCHAR(30) NOT NULL,
                data_lama TEXT NULL, data_baru TEXT NULL, user_id INT NULL, created_at DATETIME NULL, INDEX idx_trx (transaksi_id)
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-            "CREATE TABLE IF NOT EXISTS kendaraan (
-               id INT AUTO_INCREMENT PRIMARY KEY, nama VARCHAR(100) NOT NULL, nopol VARCHAR(20) NULL, catatan VARCHAR(255) NULL, aktif TINYINT NOT NULL DEFAULT 1
-             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
             "CREATE TABLE IF NOT EXISTS gaji_map (
                id INT AUTO_INCREMENT PRIMARY KEY, perusahaan_id INT NOT NULL, departemen VARCHAR(100) NOT NULL DEFAULT '', akun_id INT NULL,
                UNIQUE KEY uq_map (perusahaan_id, departemen)
@@ -62,15 +59,12 @@ const SKEMA_LANGKAH = [
             ['transaksi', 'verif_oleh', 'INT NULL'],
             ['transaksi', 'verif_at', 'DATETIME NULL'],
             ['transaksi', 'verif_catatan', 'VARCHAR(255) NULL'],
-            ['transaksi', 'kendaraan_id', 'INT NULL'],
-            ['transaksi', 'km', 'INT NULL'],
             ['transaksi', 'sk_tulis', 'VARCHAR(10) NULL'],
             ['transaksi', 'sk_tulis_pesan', 'VARCHAR(255) NULL'],
             ['tagihan', 'rekening_id', 'INT NULL'],
         ],
         'data' => [
-            "INSERT IGNORE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '1'), ('bayar_tulis_sikendali', '1'), ('notif_email', '1'),
-               ('map_kend_bensin', '27'), ('map_kend_etoll', '29'), ('map_kend_servis', '28'), ('map_kend_steam', '30'), ('map_kend_pajak', '31'), ('map_kend_parkir', '27'), ('map_kend_lain', '27')",
+            "INSERT IGNORE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '1'), ('bayar_tulis_sikendali', '1'), ('notif_email', '1')",
         ],
     ],
 ];
