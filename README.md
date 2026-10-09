@@ -11,6 +11,7 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 | **Kas & Bank** | Rekening bank & kas tunai dengan saldo awal, **dana masuk** (dropping yayasan), **pindah dana**, buku kas per rekening dengan saldo berjalan, dan **pencocokan dengan rekening koran** (selisih langsung terlihat). Excel arus kas |
 | **Verifikasi** | Pengeluaran yang dicatat/diubah Finance diperiksa **Manager Keuangan** (verifikasi / kembalikan dengan catatan). Tutup buku hanya bisa bila semua sudah terverifikasi. Setiap transaksi punya **riwayat perubahan** (nilai sebelum → sesudah, siapa, kapan) |
 | **Tarik Gaji** | Total gaji per perusahaan & departemen dari **Sistem Slip Gaji** (periode final) dicatat otomatis ke akun yang dipetakan (mis. Dapur › Biaya Gaji). Pilih take home pay atau total penerimaan |
+| **Impor Excel** | Masukkan data bulan-bulan sebelumnya (mis. Januari–September 2026): unggah **file MASTER &lt;BULAN&gt;.xlsx apa adanya** atau **template impor** (satu baris = satu pengeluaran, boleh banyak bulan). Pratinjau dulu: setiap bagian Excel dipetakan ke akun (diingat untuk bulan berikutnya), jumlah baris dicocokkan dengan GRANDTOTAL tiap sheet & total di sheet MASTER, peringatan bila bulan sudah berisi data. Hasil impor bisa diganti atau dibatalkan selama bulan belum tutup buku |
 | **Notifikasi email** | Pengajuan baru menunggu dibayar, input menunggu verifikasi, pengeluaran dikembalikan, tutup buku, ringkasan harian |
 | **Backup** | Unduh database (.sql.gz) & semua lampiran (.zip); backup harian otomatis lewat cron (14 terakhir disimpan) |
 | **Pengeluaran** | Daftar semua transaksi + filter (pos, akun, sumber, cari) + Excel |
@@ -47,6 +48,16 @@ Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sh
 10. Buka subdomain → login **admin / admin123** → **segera ganti password** → menu *Pengguna*: buat akun Manager Keuangan, Finance & Pimpinan **beserta emailnya** → menu *Kas & Bank → Kelola rekening*: isi rekening & saldo awal.
 
 Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
+
+## Impor data lama (Januari–September)
+
+1. Menu **Impor Excel** → pilih file `MASTER <BULAN>.xlsx` → **Baca & pratinjau**. Bulan dibaca otomatis dari judul sheet MASTER (bisa dipilih manual).
+2. Periksa **Cek total**: jumlah baris yang terbaca per sheet dibandingkan dengan GRANDTOTAL sheet itu dan total per pos di sheet MASTER. Selisih biasanya karena rumus subtotal di Excel tidak mencakup semua baris.
+3. Periksa **Bagian di Excel → akun** (contoh: *BIAYA GAS, LISTRIK… › TAGIHAN GAS* → Dapur › Biaya Gas). Pilihan ini diingat, jadi bulan berikutnya hampir tidak perlu diubah. Bila satu baris perlu akun lain, pilih di rincian baris; hilangkan centang "ikut" untuk baris yang tidak perlu (mis. sudah tercatat dari SIKENDALI).
+4. **Simpan**. Bila bulan yang sama diimpor ulang, centang *Ganti hasil impor sebelumnya* agar tidak dobel. Data yang dicatat langsung di sistem tidak ikut terhapus.
+5. Bila diimpor oleh Finance dan verifikasi aktif, hasilnya menunggu verifikasi Manager Keuangan (bisa centang semua).
+
+Catatan: file harus **.xlsx** yang terakhir disimpan di Excel/Google Sheets (agar hasil rumus ikut tersimpan). Sheet ASET dilewati — catat lewat Register Aset. Bila susunan file suatu bulan sangat berbeda, gunakan **template impor** (tombol *Unduh template*).
 
 ## Alur bulanan
 0. Setiap hari: buka **Pembayaran**, bayar pengajuan yang masuk dari SIKENDALI, unggah bukti bayar.

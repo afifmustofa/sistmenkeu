@@ -29,9 +29,9 @@ const AKSES = [
     'kas'            => ['finance', 'pimpinan'],
     'rekening'       => ['finance'],
     'gaji'           => ['finance'],
+    'impor'          => ['finance'],
     'verifikasi'     => ['manager'],
     // Hanya Superadmin: users, pengaturan, log, backup
-    // Hanya Superadmin: users, pengaturan, log
 ];
 
 function user(): ?array {

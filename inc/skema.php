@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 3;
+const SKEMA_VERSI = 4;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -65,6 +65,26 @@ const SKEMA_LANGKAH = [
         ],
         'data' => [
             "INSERT IGNORE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '1'), ('bayar_tulis_sikendali', '1'), ('notif_email', '1')",
+        ],
+    ],
+    4 => [   // Impor data lama dari Excel (file MASTER atau template)
+        'tabel' => [
+            "CREATE TABLE IF NOT EXISTS impor_batch (
+               id INT AUTO_INCREMENT PRIMARY KEY, nama_file VARCHAR(200) NOT NULL, jenis VARCHAR(10) NOT NULL, bulan VARCHAR(120) NOT NULL,
+               n INT NOT NULL DEFAULT 0, total DECIMAL(15,2) NOT NULL DEFAULT 0, status VARCHAR(10) NOT NULL DEFAULT 'aktif',
+               dibuat_oleh INT NULL, created_at DATETIME NULL, dibatalkan_oleh INT NULL, dibatalkan_at DATETIME NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS impor_peta (
+               kunci VARCHAR(191) NOT NULL PRIMARY KEY, akun_id INT NOT NULL, diubah_at DATETIME NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+        'data' => [   // pemetaan awal untuk susunan file MASTER (bagian transportasi berisi beberapa akun)
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'L:lm operasional arroyyan hyr|biaya maintenance etoll transportasi', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Mobil Operasional Kantor' LIMIT 1",
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya transportasi periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Mobil Operasional Kantor' LIMIT 1",
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya etoll periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Biaya E-Toll' LIMIT 1",
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya steam periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Steam' LIMIT 1",
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya service mobil periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Service Mobil Operasional Kantor' LIMIT 1",
+            "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya pembayaran pajak kendaraan', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Pajak Kendaraan' LIMIT 1",
         ],
     ],
 ];
