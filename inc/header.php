@@ -34,7 +34,6 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'dash'      => ['index.php', 'bi-grid', 'Dashboard', $_is('index')],
     'trx'       => ['transaksi.php', 'bi-receipt', 'Pengeluaran', $_is('transaksi')],
     'input'     => ['transaksi_form.php', 'bi-plus-circle', 'Catat Pengeluaran', $_is('transaksi_form')],
-    'bensin'    => ['bensin.php', 'bi-fuel-pump', 'Catat Bensin', $_is('bensin')],
     'bayar'     => ['pembayaran.php', 'bi-credit-card-2-front', 'Pembayaran', $_is('pembayaran', 'bayar'), $_belum['n'], true],
     'tagihan'   => ['tagihan.php', 'bi-diagram-3', 'Tagihan Bersama', $_is('tagihan', 'tagihan_form')],
     'sk'        => ['sikendali.php', 'bi-link-45deg', 'Tarik SIKENDALI', $_is('sikendali'), $_skBaru, true],
@@ -55,10 +54,10 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'logout'    => ['logout.php', 'bi-box-arrow-right', 'Keluar', fn() => false],
   ];
   $_menus = [
-    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'bensin', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
-    'manager'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'bensin', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'manager'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
     'pimpinan' => ['Menu Utama' => ['dash', 'rekap', 'lappos', 'tren', 'trx', 'bayar'], 'Aset' => ['aset'], 'Akun' => ['password', 'logout']],
-    'admin'    => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'bensin', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'backup', 'log', 'password', 'logout']],
+    'admin'    => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'backup', 'log', 'password', 'logout']],
   ][$role] ?? ['Akun' => ['dash', 'logout']];
 
   $_tutup = bulan_tutup($_bulan);

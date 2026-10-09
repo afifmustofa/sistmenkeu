@@ -13,7 +13,6 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 | **Notifikasi email** | Pengajuan baru menunggu dibayar, tutup buku, ringkasan harian |
 | **Backup** | Unduh database (.sql.gz) & semua lampiran (.zip); backup harian otomatis lewat cron (14 terakhir disimpan) |
 | **Pengeluaran** | Daftar semua transaksi + filter (pos, akun, sumber, cari) + Excel |
-| **Catat Bensin** | Form singkat: pilih pos, tanggal, jumlah uang. Uraian ("Bensin Dapur") dan akun terisi otomatis; akun tujuan per pos bisa diatur |
 | **Catat Pengeluaran** | Input banyak baris sekaligus; biaya otomatis = qty × harga × %; lampiran nota |
 | **Tagihan Bersama** | Gas, listrik, internet diinput sekali lalu dibagi otomatis (mis. Dapur 60% – Laundry 40%). Bisa salin dari bulan lalu |
 | **Tarik SIKENDALI** | Pengajuan dana yang disetujui (pakai angka realisasi bila sudah dikonfirmasi) + belanja kas kecil Dapur/Laundry. Tidak dobel, ikut berubah bila data SIKENDALI berubah |
@@ -28,7 +27,7 @@ Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sh
 
 ### Peran
 - **Manager Keuangan** – sama seperti Finance.
-- **Finance Operasional** – input, catat bensin, pembayaran, tarik SIKENDALI/gaji, laporan, anggaran, aset, tutup buku.
+- **Finance Operasional** – input, pembayaran, tarik SIKENDALI/gaji, laporan, anggaran, aset, tutup buku.
 - **Pimpinan** – hanya melihat dashboard, rekap, laporan, tren, aset.
 - **Superadmin** – semua + pengguna, pengaturan, log aktivitas, membuka kembali tutup buku.
 
