@@ -38,7 +38,7 @@ $list = rows('SELECT * FROM users ORDER BY aktif DESC, role, nama');
 $title = 'Pengguna';
 require __DIR__ . '/inc/header.php';
 ?>
-<div class="page-head"><h1>Pengguna</h1><p><b>Manager Keuangan</b>: seperti Finance + memverifikasi input Finance. <b>Finance Operasional</b>: input, pembayaran & laporan. <b>Pimpinan</b>: hanya melihat dashboard & laporan. <b>Superadmin</b>: semua + pengguna, pengaturan, log, buka kembali tutup buku.</p></div>
+<div class="page-head"><h1>Pengguna</h1><p><b>Manager Keuangan</b>: sama seperti Finance. <b>Finance Operasional</b>: input, pembayaran & laporan. <b>Pimpinan</b>: hanya melihat dashboard & laporan. <b>Superadmin</b>: semua + pengguna, pengaturan, log, buka kembali tutup buku.</p></div>
 <div class="row g-3">
   <div class="col-lg-8"><div class="card"><div class="card-body"><div class="table-responsive"><table class="table align-middle">
     <thead><tr><th>Nama</th><th>Peran</th><th>Status</th><th></th></tr></thead><tbody>

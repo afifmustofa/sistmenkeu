@@ -26,11 +26,9 @@ const AKSES = [
     'pos'            => ['finance'],
     'template'       => ['finance'],
     'lampiran'       => ['finance', 'pimpinan'],
-    'kas'            => ['finance', 'pimpinan'],
-    'rekening'       => ['finance'],
     'gaji'           => ['finance'],
     'impor'          => ['finance'],
-    'verifikasi'     => ['manager'],
+    'bensin'         => ['finance'],
     // Hanya Superadmin: users, pengaturan, log, backup
 ];
 
@@ -53,7 +51,7 @@ function can(string $page): bool {
     $r = role();
     if ($r === 'admin') return true;
     $boleh = AKSES[$page] ?? [];
-    return in_array($r, $boleh, true) || ($r === 'manager' && in_array('finance', $boleh, true));   // Manager = Finance + verifikasi
+    return in_array($r, $boleh, true) || ($r === 'manager' && in_array('finance', $boleh, true));   // Manager = Finance
 }
 
 function require_login(): array {

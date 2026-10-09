@@ -20,8 +20,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
         } elseif ($aksi === 'tutup') {
             wajib_buka($bulan);
             if (sk_aktif() && sk_db()) sk_terapkan($bulan);   // pastikan data SIKENDALI terbaru ikut sebelum dikunci
-            $nv = (int)val("SELECT COUNT(*) FROM transaksi WHERE bulan = ? AND status_verif <> 'ok'", [$bulan]);
-            if ($nv) throw new RuntimeException("Masih ada $nv pengeluaran yang belum diverifikasi Manager Keuangan / perlu diperbaiki. Selesaikan dulu sebelum tutup buku.");
             q("UPDATE periode SET status = 'tutup', ditutup_oleh = ?, ditutup_at = ? WHERE bulan = ?", [$me['id'], now(), $bulan]);
             log_act('Tutup buku ' . bulan_label($bulan) . ' (total ' . rupiah(total_bulan($bulan)) . ')', 'periode');
             notif_tutup_buku($bulan);
@@ -126,8 +124,6 @@ require __DIR__ . '/inc/header.php';
       <?php else: ?>
         <ul class="small ps-3 mb-3">
           <li><?= $skBelum ? '<span class="text-danger">' . $skBelum . ' data SIKENDALI belum ditarik</span> (akan ditarik otomatis saat tutup buku)' : 'Data SIKENDALI sudah lengkap' ?></li>
-          <?php $nvB = (int)val("SELECT COUNT(*) FROM transaksi WHERE bulan = ? AND status_verif <> 'ok'", [$bulan]); ?>
-          <li><?= $nvB ? '<a class="text-danger" href="' . (is_verifikator() ? 'verifikasi.php' : 'transaksi.php?sumber=verif&bulan=' . $bulan) . '">' . $nvB . ' pengeluaran belum terverifikasi</a> (wajib sebelum tutup buku)' : 'Semua pengeluaran terverifikasi' ?></li>
           <li><?= $belumBln['n'] ? '<a class="text-danger" href="pembayaran.php">' . $belumBln['n'] . ' pengajuan belum dibayar (' . rupiah($belumBln['t']) . ')</a>' : 'Semua pengajuan sudah dibayar' ?></li>
           <li><?= (int)val('SELECT COUNT(*) FROM tagihan WHERE bulan = ?', [$bulan]) ?> tagihan bersama tercatat</li>
           <li>Jumlah siswa: <?= $per['siswa_diisi'] ? $per['jumlah_siswa'] : '<span class="text-danger">belum ditetapkan</span>' ?></li>

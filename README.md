@@ -8,13 +8,12 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 |---|---|
 | **Dashboard** | Total pengeluaran vs bulan lalu, anggaran terpakai, biaya makan/siswa/hari, data SIKENDALI, grafik 6 bulan, per pos, kenaikan terbesar, hal yang perlu ditindaklanjuti |
 | **Pembayaran** | Pengajuan dana yang **disetujui di SIKENDALI otomatis masuk antrean**. Status bayar **otomatis tertulis ke PO di SIKENDALI** (transfer: lunas + tautan bukti; cash: uang diserahkan → Procurement konfirmasi & unggah nota → sisa/kekurangan diselesaikan di SISMENKEU). Finance membayar, isi tanggal/metode/nominal (rekening tujuan otomatis dari data vendor yang diisi tim logistik di SIKENDALI), lalu **unggah bukti bayar** → status lunas. Ada umur antrean (hari), riwayat per bulan, deteksi selisih bila realisasi berubah setelah dibayar, dan Excel |
-| **Kas & Bank** | Rekening bank & kas tunai dengan saldo awal, **dana masuk** (dropping yayasan), **pindah dana**, buku kas per rekening dengan saldo berjalan, dan **pencocokan dengan rekening koran** (selisih langsung terlihat). Excel arus kas |
-| **Verifikasi** | Pengeluaran yang dicatat/diubah Finance diperiksa **Manager Keuangan** (verifikasi / kembalikan dengan catatan). Tutup buku hanya bisa bila semua sudah terverifikasi. Setiap transaksi punya **riwayat perubahan** (nilai sebelum → sesudah, siapa, kapan) |
 | **Tarik Gaji** | Total gaji per perusahaan & departemen dari **Sistem Slip Gaji** (periode final) dicatat otomatis ke akun yang dipetakan (mis. Dapur › Biaya Gaji). Pilih take home pay atau total penerimaan |
 | **Impor Excel** | Masukkan data bulan-bulan sebelumnya (mis. Januari–September 2026): unggah **file MASTER &lt;BULAN&gt;.xlsx apa adanya** atau **template impor** (satu baris = satu pengeluaran, boleh banyak bulan). Pratinjau dulu: setiap bagian Excel dipetakan ke akun (diingat untuk bulan berikutnya), jumlah baris dicocokkan dengan GRANDTOTAL tiap sheet & total di sheet MASTER, peringatan bila bulan sudah berisi data. Hasil impor bisa diganti atau dibatalkan selama bulan belum tutup buku |
-| **Notifikasi email** | Pengajuan baru menunggu dibayar, input menunggu verifikasi, pengeluaran dikembalikan, tutup buku, ringkasan harian |
+| **Notifikasi email** | Pengajuan baru menunggu dibayar, tutup buku, ringkasan harian |
 | **Backup** | Unduh database (.sql.gz) & semua lampiran (.zip); backup harian otomatis lewat cron (14 terakhir disimpan) |
 | **Pengeluaran** | Daftar semua transaksi + filter (pos, akun, sumber, cari) + Excel |
+| **Catat Bensin** | Form singkat: pilih pos, tanggal, jumlah uang. Uraian ("Bensin Dapur") dan akun terisi otomatis; akun tujuan per pos bisa diatur |
 | **Catat Pengeluaran** | Input banyak baris sekaligus; biaya otomatis = qty × harga × %; lampiran nota |
 | **Tagihan Bersama** | Gas, listrik, internet diinput sekali lalu dibagi otomatis (mis. Dapur 60% – Laundry 40%). Bisa salin dari bulan lalu |
 | **Tarik SIKENDALI** | Pengajuan dana yang disetujui (pakai angka realisasi bila sudah dikonfirmasi) + belanja kas kecil Dapur/Laundry. Tidak dobel, ikut berubah bila data SIKENDALI berubah |
@@ -28,8 +27,8 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sheet rincian per pos dengan rumus SUM yang saling terhubung (seperti file lama).
 
 ### Peran
-- **Manager Keuangan** – semua yang bisa Finance + memverifikasi input Finance.
-- **Finance Operasional** – input, pembayaran, kas & bank, tarik SIKENDALI/gaji, laporan, anggaran, aset, tutup buku.
+- **Manager Keuangan** – sama seperti Finance.
+- **Finance Operasional** – input, catat bensin, pembayaran, tarik SIKENDALI/gaji, laporan, anggaran, aset, tutup buku.
 - **Pimpinan** – hanya melihat dashboard, rekap, laporan, tren, aset.
 - **Superadmin** – semua + pengguna, pengaturan, log aktivitas, membuka kembali tutup buku.
 
@@ -45,7 +44,7 @@ Semua laporan bisa **Excel** dan **Cetak**. Excel rekap berisi sheet MASTER + sh
 7. Isi `APP_URL` (alamat SISMENKEU), `APP_SECRET` (kunci acak ≥ 32 karakter, untuk tautan bukti bayar), `MAIL_FROM` (buat dulu di cPanel → Email Accounts), dan `CRON_KEY`.
 8. **Cron harian** (cPanel → Cron Jobs, sekali sehari mis. 06:00): `php /home/USERCPANEL/PATH-SISMENKEU/cron.php` — menarik SIKENDALI & gaji, mengirim ulang status bayar yang gagal, backup database, dan email ringkasan.
 9. Pastikan folder `uploads/` dan `backups/` bisa ditulis (755/775).
-10. Buka subdomain → login **admin / admin123** → **segera ganti password** → menu *Pengguna*: buat akun Manager Keuangan, Finance & Pimpinan **beserta emailnya** → menu *Kas & Bank → Kelola rekening*: isi rekening & saldo awal.
+10. Buka subdomain → login **admin / admin123** → **segera ganti password** → menu *Pengguna*: buat akun Manager Keuangan, Finance & Pimpinan **beserta emailnya**.
 
 Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
 
@@ -55,7 +54,6 @@ Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
 2. Periksa **Cek total**: jumlah baris yang terbaca per sheet dibandingkan dengan GRANDTOTAL sheet itu dan total per pos di sheet MASTER. Selisih biasanya karena rumus subtotal di Excel tidak mencakup semua baris.
 3. Periksa **Bagian di Excel → akun** (contoh: *BIAYA GAS, LISTRIK… › TAGIHAN GAS* → Dapur › Biaya Gas). Pilihan ini diingat, jadi bulan berikutnya hampir tidak perlu diubah. Bila satu baris perlu akun lain, pilih di rincian baris; hilangkan centang "ikut" untuk baris yang tidak perlu (mis. sudah tercatat dari SIKENDALI).
 4. **Simpan**. Bila bulan yang sama diimpor ulang, centang *Ganti hasil impor sebelumnya* agar tidak dobel. Data yang dicatat langsung di sistem tidak ikut terhapus.
-5. Bila diimpor oleh Finance dan verifikasi aktif, hasilnya menunggu verifikasi Manager Keuangan (bisa centang semua).
 
 Catatan: file harus **.xlsx** yang terakhir disimpan di Excel/Google Sheets (agar hasil rumus ikut tersimpan). Sheet ASET dilewati — catat lewat Register Aset. Bila susunan file suatu bulan sangat berbeda, gunakan **template impor** (tombol *Unduh template*).
 

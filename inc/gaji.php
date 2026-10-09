@@ -65,9 +65,9 @@ function gj_terapkan(string $bulan, bool $draft = false): array {
                 q('UPDATE transaksi SET biaya = ?, nominal_bayar = ?, keterangan = ?, uraian = ?, updated_at = ? WHERE id = ?', [$tot, $tot, $ket, $ur, now(), $t['id']]);
                 riwayat((int)$t['id'], 'sinkron', $t); $n['ubah']++;
             } else {
-                q("INSERT INTO transaksi (no_bukti, bulan, pos_id, akun_id, uraian, biaya, pic, vendor, keterangan, sumber, sumber_ref, sumber_info, status_bayar, metode_bayar, nominal_bayar, rekening_id, status_verif, dibuat_oleh, created_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,'gaji',?,?,'dibayar','Transfer',?,?,'ok',?,?)",
-                  ['GJ-' . str_replace('-', '', substr($bulan, 2)) . '-' . explode(':', $ref)[1] . '-' . $g['akun_id'], $bulan, $g['pos_id'], $g['akun_id'], $ur, $tot, 'Sistem Slip Gaji', $g['perusahaan'], $ket, $ref, 'Periode ' . $g['status'], $tot, rek_default('rek_gaji'), $_SESSION['uid'] ?? null, now()]);
+                q("INSERT INTO transaksi (no_bukti, bulan, pos_id, akun_id, uraian, biaya, pic, vendor, keterangan, sumber, sumber_ref, sumber_info, status_bayar, metode_bayar, nominal_bayar, status_verif, dibuat_oleh, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,'gaji',?,?,'dibayar','Transfer',?,'ok',?,?)",
+                  ['GJ-' . str_replace('-', '', substr($bulan, 2)) . '-' . explode(':', $ref)[1] . '-' . $g['akun_id'], $bulan, $g['pos_id'], $g['akun_id'], $ur, $tot, 'Sistem Slip Gaji', $g['perusahaan'], $ket, $ref, 'Periode ' . $g['status'], $tot, $_SESSION['uid'] ?? null, now()]);
                 $n['baru']++;
             }
         }

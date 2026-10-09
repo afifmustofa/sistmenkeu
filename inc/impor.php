@@ -499,7 +499,6 @@ function imp_simpan(array $d, array $akunBagian, array $akunBaris, array $ikut, 
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
     $tot = array_sum(array_column($siap, 'biaya'));
     log_act('Impor ' . count($siap) . ' pengeluaran dari ' . $d['file'] . ' (' . implode(', ', array_map('bulan_label', $bulanList)) . ', ' . rupiah($tot) . ')', 'impor', $bid);
-    if ($verif === 'menunggu') notif_verifikasi_baru(count($siap), $tot);
     return ['batch' => $bid, 'n' => count($siap), 'total' => $tot, 'bulan' => $bulanList, 'dihapus' => $dihapus, 'verif' => $verif];
 }
 

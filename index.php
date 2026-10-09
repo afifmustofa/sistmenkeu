@@ -28,9 +28,6 @@ $akunInfo = []; foreach (daftar_akun() as $a) $akunInfo[(int)$a['id']] = $a;
 $lewat = []; foreach ($ang as $aid => $v) if ($v > 0 && ($cur[$aid] ?? 0) > $v) $lewat[$aid] = ($cur[$aid] ?? 0) - $v;
 
 $perhatian = [];
-$nvf = (int)val("SELECT COUNT(*) FROM transaksi WHERE status_verif = 'menunggu'"); $ntl = (int)val("SELECT COUNT(*) FROM transaksi WHERE status_verif = 'ditolak'");
-if ($nvf && is_verifikator()) $perhatian[] = ['verifikasi.php', 'bi-patch-check', $nvf . ' pengeluaran menunggu verifikasi Anda', 'Verifikasi', true];
-if ($ntl && boleh_ubah()) $perhatian[] = ['transaksi.php?sumber=verif&semua=1', 'bi-arrow-return-left', $ntl . ' pengeluaran dikembalikan Manager untuk diperbaiki', 'Perbaiki', true];
 $ngs = (int)val("SELECT COUNT(*) FROM transaksi WHERE sk_tulis = 'gagal'");
 if ($ngs && boleh_ubah()) $perhatian[] = ['pembayaran.php?tab=lunas', 'bi-exclamation-octagon', $ngs . ' status pembayaran belum terkirim ke SIKENDALI', 'Periksa', true];
 if ($belum['n']) $perhatian[] = ['pembayaran.php', 'bi-credit-card-2-front', $belum['n'] . ' pengajuan SIKENDALI menunggu dibayar (' . rupiah($belum['total']) . ')', 'Bayar', true];
@@ -58,11 +55,7 @@ require __DIR__ . '/inc/header.php';
 
 <div class="row g-3 mb-3">
   <div class="col-sm-6 col-xl-3"><a href="rekap.php?bulan=<?= $bulan ?>" class="kpi hot"><div class="kpi-top">Total pengeluaran <span class="kpi-ico"><i class="bi bi-cash-stack"></i></span></div><div class="kpi-val"><?= rupiah_ringkas($total) ?></div><div class="kpi-foot"><?= trend_badge($total, $totalLalu) ?> dari <?= rupiah_ringkas($totalLalu) ?> bulan lalu</div></a></div>
-  <?php $_rek = daftar_rekening(); if ($_rek): $_sal = array_sum(array_map(fn($r) => saldo_rekening($r, min(date('Y-m-d'), date('Y-m-t', strtotime($bulan . '-01')))), $_rek)); ?>
-  <div class="col-sm-6 col-xl-3"><a href="kas.php?bulan=<?= $bulan ?>" class="kpi"><div class="kpi-top">Saldo kas & bank <span class="kpi-ico"><i class="bi bi-wallet2"></i></span></div><div class="kpi-val"><?= rupiah_ringkas($_sal) ?></div><div class="kpi-foot"><?= count($_rek) ?> rekening · <?= $angTot ? 'anggaran terpakai ' . persen(array_sum(array_intersect_key($cur, $ang)) / $angTot * 100, 0) : 'per ' . tgl(min(date('Y-m-d'), date('Y-m-t', strtotime($bulan . '-01')))) ?></div></a></div>
-  <?php else: ?>
   <div class="col-sm-6 col-xl-3"><a href="<?= boleh_ubah() ? 'anggaran.php?bulan=' . $bulan : 'rekap.php?bulan=' . $bulan ?>" class="kpi"><div class="kpi-top">Anggaran terpakai <span class="kpi-ico"><i class="bi bi-bullseye"></i></span></div><div class="kpi-val"><?= $angTot ? persen(array_sum(array_intersect_key($cur, $ang)) / $angTot * 100, 0) : '–' ?></div><div class="kpi-foot"><?= $angTot ? 'dari ' . rupiah_ringkas($angTot) : 'anggaran belum diisi' ?></div></a></div>
-  <?php endif; ?>
   <div class="col-sm-6 col-xl-3"><a href="laporan_pos.php?pos=<?= (int)($dapur['id'] ?? 0) ?>&bulan=<?= $bulan ?>" class="kpi"><div class="kpi-top">Makan / siswa / hari <span class="kpi-ico"><i class="bi bi-egg-fried"></i></span></div><div class="kpi-val"><?= $psDapur !== null ? rupiah($psDapur) : '–' ?></div><div class="kpi-foot"><?= $psDapur !== null ? trend_badge($psDapur, $psDapurLalu) . ' ' . $per['jumlah_siswa'] . ' siswa' : 'isi jumlah siswa di Rekap' ?></div></a></div>
   <div class="col-sm-6 col-xl-3"><a href="pembayaran.php" class="kpi"><div class="kpi-top">Menunggu dibayar <span class="kpi-ico"><i class="bi bi-credit-card-2-front"></i></span></div><div class="kpi-val"><?= rupiah_ringkas($belum['total']) ?></div><div class="kpi-foot"><?= $belum['n'] ? '<span class="trend down">' . $belum['n'] . ' pengajuan</span> dari SIKENDALI' : 'semua pengajuan sudah dibayar' ?></div></a></div>
 </div>

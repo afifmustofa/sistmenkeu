@@ -25,10 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             foreach (daftar_upload('bukti') as $f) cek_upload($f);
             $rek = str_starts_with((string)$t['sumber_ref'], 'peng:') ? sk_rekening((int)substr($t['sumber_ref'], 5)) : null;
             $rekTeks = $poSk && $poSk['cara'] === 'cash' ? 'Tunai ke Procurement' : ($rek['teks'] ?? $t['rekening_bayar']);   // salinan rekening saat dibayar
-            $dari = (int)($_POST['rekening_id'] ?? 0) ?: null;
-            if (daftar_rekening() && !$dari) throw new RuntimeException('Pilih rekening / kas sumber dana.');
-            q("UPDATE transaksi SET status_bayar = 'dibayar', tgl_bayar = ?, metode_bayar = ?, nominal_bayar = ?, rekening_bayar = ?, catatan_bayar = ?, rekening_id = ?, dibayar_oleh = ?, dibayar_at = ? WHERE id = ?",
-              [$tg, $metode, $nom, $rekTeks ?: null, mb_substr(trim($_POST['catatan_bayar'] ?? ''), 0, 255) ?: null, $dari, $me['id'], now(), $id]);
+            q("UPDATE transaksi SET status_bayar = 'dibayar', tgl_bayar = ?, metode_bayar = ?, nominal_bayar = ?, rekening_bayar = ?, catatan_bayar = ?, dibayar_oleh = ?, dibayar_at = ? WHERE id = ?",
+              [$tg, $metode, $nom, $rekTeks ?: null, mb_substr(trim($_POST['catatan_bayar'] ?? ''), 0, 255) ?: null, $me['id'], now(), $id]);
             $nb = simpan_lampiran_field('bukti', 'bayar', $id);
             riwayat($id, $aksi === 'bayar' ? 'bayar' : 'ubah_bayar', $t);
             $okSk = sk_tulis_bayar($id);
@@ -137,7 +135,6 @@ require __DIR__ . '/inc/header.php';
           <div class="col-6"><label class="form-label" for="tb">Tanggal bayar</label><input id="tb" type="date" name="tgl_bayar" class="form-control" required max="<?= date('Y-m-d') ?>" value="<?= e($t['tgl_bayar'] ?: date('Y-m-d')) ?>"></div>
           <?php if ($isCash): ?><div class="col-6"><label class="form-label">Metode</label><input class="form-control" value="Tunai ke Procurement" disabled></div>
           <?php else: ?><div class="col-6"><label class="form-label" for="mb">Metode</label><select id="mb" name="metode_bayar" class="form-select" required><?php foreach (METODE_BAYAR as $m): if ($m === 'Kas kecil') continue; ?><option<?= ($t['metode_bayar'] ?: 'Transfer') === $m ? ' selected' : '' ?>><?= e($m) ?></option><?php endforeach; ?></select></div><?php endif; ?>
-          <div class="col-12"><label class="form-label" for="rk">Dibayar dari</label><select id="rk" name="rekening_id" class="form-select"<?= daftar_rekening() ? ' required' : '' ?>><?= opsi_rekening($t['rekening_id'] ? (int)$t['rekening_id'] : rek_default($isCash ? 'rek_bayar_tunai' : 'rek_bayar_transfer'), daftar_rekening() ? '— pilih rekening / kas —' : '— belum ada rekening (atur di menu Kas & Bank) —') ?></select></div>
           <div class="col-12"><label class="form-label" for="nb">Nominal dibayar</label><input id="nb" name="nominal_bayar" class="form-control num-in fw-semibold" required inputmode="decimal" value="<?= e(angka($t['nominal_bayar'] ?? $t['biaya'])) ?>"><div class="form-text">Sesuai pengajuan: <?= rupiah($t['biaya']) ?>. Ubah bila nominal transfer berbeda (mis. biaya admin bank).</div></div>
           <div class="col-12"><div class="panel-soft small"><?php if ($isCash): ?><i class="bi bi-cash-stack me-1"></i>PO ini <b>dibayar cash</b>: serahkan uang tunai ke Procurement (Saghamart). Procurement mengonfirmasi penerimaan dan mengunggah nota belanja di SIKENDALI, lalu sisa/kekurangan diselesaikan di sini.<?php else: ?><i class="bi bi-bank me-1"></i>Transfer ke: <b><?= e($rek['teks'] ?? ($t['rekening_bayar'] ?: 'rekening belum diisi di SIKENDALI')) ?></b><?php endif; ?></div></div>
           <div class="col-12"><label class="form-label" for="cb">Catatan</label><input id="cb" name="catatan_bayar" class="form-control" value="<?= e($t['catatan_bayar']) ?>" placeholder="mis. no. referensi transfer"></div>
@@ -154,7 +151,6 @@ require __DIR__ . '/inc/header.php';
         <tr><td class="text-body-secondary">Metode</td><td><?= e($t['metode_bayar']) ?></td></tr>
         <tr><td class="text-body-secondary">Ke rekening</td><td><?= e($t['rekening_bayar'] ?: $t['vendor']) ?></td></tr>
         <?php if ($t['catatan_bayar']): ?><tr><td class="text-body-secondary">Catatan</td><td><?= e($t['catatan_bayar']) ?></td></tr><?php endif; ?>
-        <tr><td class="text-body-secondary">Dari</td><td><?= e($t['rekening_id'] ? label_rekening(row('SELECT * FROM rekening WHERE id = ?', [$t['rekening_id']]) ?? ['nama' => '-', 'no_rekening' => '']) : '-') ?></td></tr>
         <tr><td class="text-body-secondary">Dicatat</td><td><?= e($t['pembayar']) ?> · <?= tgl($t['dibayar_at'], true) ?></td></tr>
         <?php if ($poSk): ?><tr><td class="text-body-secondary">SIKENDALI</td><td><?= $t['sk_tulis'] === 'gagal' ? '<span class="status bad">belum terkirim</span> <span class="sub">' . e($t['sk_tulis_pesan']) . '</span>' : '<span class="status ok">status terkirim</span>' ?></td></tr><?php endif; ?>
       </table>

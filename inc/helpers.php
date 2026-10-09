@@ -213,9 +213,9 @@ function hapus_lampiran_ref(string $tipe, int $id): void {
 
 // ---------- Verifikasi & riwayat ----------
 const VERIF = ['menunggu' => ['menunggu verifikasi', 'warn'], 'ok' => ['terverifikasi', 'ok'], 'ditolak' => ['perlu diperbaiki', 'bad']];
-function wajib_verifikasi(): bool { return pengaturan('wajib_verifikasi', '1') === '1'; }
+function wajib_verifikasi(): bool { return false; }   // verifikasi Manager tidak dipakai
 /** Status verifikasi untuk data yang baru dicatat/diubah oleh pengguna saat ini. */
-function status_verif_baru(): string { return (wajib_verifikasi() && role() === 'finance') ? 'menunggu' : 'ok'; }
+function status_verif_baru(): string { return 'ok'; }
 function chip_verif(string $s): string { if ($s === 'ok') return ''; [$l, $c] = VERIF[$s] ?? [$s, 'muted']; return '<span class="status ' . $c . '">' . e($l) . '</span>'; }
 const RIWAYAT_AKSI = ['buat' => 'Dicatat', 'ubah' => 'Diubah', 'hapus' => 'Dihapus', 'bayar' => 'Dibayar', 'ubah_bayar' => 'Pembayaran diubah', 'batal_bayar' => 'Pembayaran dibatalkan',
     'selesai_cash' => 'Uang cash diselesaikan', 'verif' => 'Diverifikasi', 'tolak' => 'Dikembalikan untuk diperbaiki', 'sinkron' => 'Diperbarui dari SIKENDALI'];
@@ -237,28 +237,6 @@ function riwayat(int $id, string $aksi, ?array $lama, ?array $baru = null): void
       [$id, $aksi, $a ? json_encode($a, JSON_UNESCAPED_UNICODE) : null, $b ? json_encode($b, JSON_UNESCAPED_UNICODE) : null, $_SESSION['uid'] ?? null, now()]);
 }
 
-// ---------- Rekening kas & bank ----------
-function daftar_rekening(bool $hanyaAktif = true): array { return rows('SELECT * FROM rekening' . ($hanyaAktif ? ' WHERE aktif = 1' : '') . ' ORDER BY urutan, id'); }
-function label_rekening(array $r): string { return $r['nama'] . ($r['no_rekening'] ? ' · ' . $r['no_rekening'] : ''); }
-function opsi_rekening(?int $pilih, string $kosong = '— belum ditentukan —'): string {
-    $h = '<option value="">' . e($kosong) . '</option>';
-    foreach (daftar_rekening(false) as $r) if ($r['aktif'] || (int)$r['id'] === $pilih) $h .= '<option value="' . $r['id'] . '"' . ((int)$r['id'] === $pilih ? ' selected' : '') . '>' . e(label_rekening($r)) . '</option>';
-    return $h;
-}
-function rek_default(string $kunci): ?int { $v = (int)pengaturan($kunci, '0'); return $v ?: null; }
-/** Tanggal efektif uang keluar dari rekening. */
-const SQL_TGL_KELUAR = 'COALESCE(t.tgl_bayar, t.tanggal, CONCAT(t.bulan, \'-01\'))';
-/** Saldo rekening per akhir tanggal $sampai (inklusif). */
-function saldo_rekening(array $r, string $sampai): float {
-    $id = (int)$r['id']; $awal = $r['tgl_saldo_awal'];
-    if ($sampai < $awal) return 0.0;
-    $masuk = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'masuk' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
-    $pindahKeluar = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'pindah' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
-    $pindahMasuk = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'pindah' AND ke_rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
-    $keluarLain = (float)val("SELECT COALESCE(SUM(nominal),0) FROM kas_mutasi WHERE jenis = 'keluar' AND rekening_id = ? AND tanggal BETWEEN ? AND ?", [$id, $awal, $sampai]);
-    $keluar = (float)val('SELECT COALESCE(SUM(COALESCE(t.nominal_bayar, t.biaya)),0) FROM transaksi t WHERE t.rekening_id = ? AND t.status_bayar = \'dibayar\' AND ' . SQL_TGL_KELUAR . ' BETWEEN ? AND ?', [$id, $awal, $sampai]);
-    return (float)$r['saldo_awal'] + $masuk + $pindahMasuk - $pindahKeluar - $keluarLain - $keluar;
-}
 
 // ---------- Pembayaran ----------
 function belum_dibayar(): array {

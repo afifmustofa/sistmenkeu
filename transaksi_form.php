@@ -66,11 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $b = baca_baris($_POST, 0, $akunAll, null, $bulan);
                 if (!$b) throw new RuntimeException('Isi uraian dan biaya.');
-                $rek = (int)($_POST['rekening_id'] ?? 0) ?: null;
-                // diubah oleh Finance → perlu diverifikasi ulang; ditolak lalu diperbaiki → kembali menunggu
-                $verif = status_verif_baru() === 'ok' ? ($trx['status_verif'] === 'ditolak' ? 'ok' : $trx['status_verif']) : 'menunggu';
-                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, rekening_id = ?, status_verif = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
-                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $rek, $verif, $me['id'], now(), $id]);
+                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
+                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $me['id'], now(), $id]);
             }
             riwayat($id, 'ubah', $trx);
             $nl = simpan_lampiran_field('lampiran', 'transaksi', $id);
@@ -92,9 +89,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idPertama = null;
         foreach ($baris as $b) {
             $no = nomor_baru('transaksi', 'no_bukti', $prefix);
-            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, sumber, rekening_id, status_verif, dibuat_oleh, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], 'manual', (int)($_POST['rekening_id'] ?? 0) ?: null, status_verif_baru(), $me['id'], now()]);
+            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, sumber, dibuat_oleh, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], 'manual', $me['id'], now()]);
             $nid = (int)db()->lastInsertId(); $idPertama ??= $nid;
             riwayat($nid, 'buat', null);
         }
@@ -102,8 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (count($baris) === 1) simpan_lampiran_field('lampiran', 'transaksi', $idPertama);
         $tot = array_sum(array_column($baris, 'biaya'));
         log_act('Catat ' . count($baris) . ' pengeluaran ' . bulan_label($bulan) . ' (' . rupiah($tot) . ')', 'transaksi', $idPertama);
-        flash(count($baris) . ' pengeluaran tersimpan, total ' . rupiah($tot) . '.' . (status_verif_baru() === 'menunggu' ? ' Menunggu verifikasi Manager Keuangan.' : ''));
-        if (status_verif_baru() === 'menunggu') notif_verifikasi_baru(count($baris), $tot);
+        flash(count($baris) . ' pengeluaran tersimpan, total ' . rupiah($tot) . '.');
         redirect($aksi === 'lagi' ? 'transaksi_form.php?pos=' . $posPilih . '&bulan=' . $bulan : 'transaksi.php?bulan=' . $bulan . ($posPilih ? '&pos=' . $posPilih : ''));
     } catch (RuntimeException $e) {
         if (db()->inTransaction()) db()->rollBack();
@@ -146,8 +142,6 @@ require __DIR__ . '/inc/header.php';
 <?php if ($tutup): ?><div class="alert alert-warning"><i class="bi bi-lock-fill me-1"></i>Bulan ini sudah <b>tutup buku</b>. Data tidak bisa diubah sampai Superadmin membuka kembali periode di menu Rekap Bulanan.</div><?php endif; ?>
 <?php if ($dariSk): ?><div class="alert alert-info"><i class="bi bi-link-45deg me-1"></i>Data ini berasal dari <b>SIKENDALI</b> (<?= e($trx['sumber_info']) ?>). Nominal, tanggal, dan uraian mengikuti SIKENDALI dan diperbarui otomatis saat ditarik. Di sini Anda hanya bisa memindah akun/sub-kelompok dan menambah catatan.<?php if ($trx['sumber'] === 'sk_pengajuan'): ?> Status pembayaran: <?= chip_bayar($trx) ?> · <a href="bayar.php?id=<?= $id ?>"><?= $trx['status_bayar'] === 'belum' ? 'Bayar & unggah bukti' : 'Lihat pembayaran' ?></a><?php endif; ?></div><?php endif; ?>
 
-<?php if ($trx && $trx['status_verif'] === 'ditolak'): ?><div class="alert alert-danger"><i class="bi bi-arrow-return-left me-1"></i><b>Dikembalikan Manager Keuangan untuk diperbaiki:</b> <?= e($trx['verif_catatan'] ?: '-') ?>. Setelah disimpan, data akan diverifikasi ulang.</div>
-<?php elseif ($trx && $trx['status_verif'] === 'menunggu'): ?><div class="alert alert-warning py-2"><i class="bi bi-hourglass-split me-1"></i>Menunggu verifikasi Manager Keuangan.</div><?php endif; ?>
 <form method="post" enctype="multipart/form-data" data-calc data-total="#grand-total">
   <?= csrf_field() ?>
   <input type="hidden" name="kembali" value="<?= e($kembali) ?>">
@@ -162,7 +156,6 @@ require __DIR__ . '/inc/header.php';
           <?php foreach ($posAll as $p) if ($p['aktif'] || (int)$p['id'] === $posPilih): ?><option value="<?= $p['id'] ?>"<?= (int)$p['id'] === $posPilih ? ' selected' : '' ?>><?= e($p['nama']) ?></option><?php endif; ?>
         </select></div>
       <?php endif; ?>
-      <?php if (!$dariSk && daftar_rekening()): ?><div class="col-sm-6 col-lg-<?= $trx ? '5' : '2' ?>"><label class="form-label" for="rekid">Dibayar dari</label><select id="rekid" name="rekening_id" class="form-select"><?= opsi_rekening($trx ? ($trx['rekening_id'] ? (int)$trx['rekening_id'] : null) : rek_default('rek_manual'), '— belum ditentukan —') ?></select></div><?php endif; ?>
       <div class="col-lg-<?= $trx ? '4' : '2' ?> d-flex align-items-end justify-content-lg-end"><span class="pill-sum">Total <span id="grand-total" class="tnum">Rp 0</span></span></div>
     </div>
   </div></div>

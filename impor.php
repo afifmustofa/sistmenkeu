@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             imp_hapus_sementara($token);
             flash($h['n'] . ' pengeluaran ' . implode(', ', array_map('bulan_label', $h['bulan'])) . ' berhasil diimpor, total ' . rupiah($h['total']) . '.'
                 . ($h['dihapus'] ? ' ' . $h['dihapus'] . ' baris hasil impor sebelumnya diganti.' : '')
-                . ($h['verif'] === 'menunggu' ? ' Menunggu verifikasi Manager Keuangan.' : ''));
+);
             redirect('impor.php');
         }
         if ($aksi === 'buang') { imp_hapus_sementara($token); redirect('impor.php'); }
@@ -246,7 +246,7 @@ else:
       <?php if ($nBelum): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-exclamation-triangle me-1"></i><?= $nBelum ?> baris belum punya akun. Pilih akunnya pada tabel bagian di atas.</p><?php endif; ?>
       <?php if ($adaTutup): ?><div class="lock-note"><i class="bi bi-lock-fill"></i>Ada bulan yang sudah tutup buku; impor tidak bisa disimpan.</div>
       <?php else: ?><button class="btn btn-primary"><i class="bi bi-cloud-arrow-up me-1"></i>Simpan ke <?= e(APP_NAME) ?></button>
-        <span class="sub ms-2"><?= status_verif_baru() === 'menunggu' ? 'Hasil impor akan menunggu verifikasi Manager Keuangan.' : 'Hasil impor bisa dibatalkan selama bulannya belum tutup buku.' ?></span><?php endif; ?>
+        <span class="sub ms-2">Hasil impor bisa dibatalkan selama bulannya belum tutup buku.</span><?php endif; ?>
     </div>
   </div>
 </div></div>

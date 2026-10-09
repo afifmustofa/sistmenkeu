@@ -134,7 +134,6 @@ function sk_terapkan(string $bulan, array $hapus = []): array {
               [$k['no_bukti'], $k['bulan'], $k['tanggal'], $k['pos_id'], $k['akun_id'], $k['subkelompok'], $k['uraian'], $k['biaya'], $k['pic'], $k['vendor'] ? mb_substr($k['vendor'], 0, 150) : null, $k['sumber'], $k['ref'], mb_substr($k['info'], 0, 255),
                ($kas || $sdh) ? 'dibayar' : 'belum', $kas ? $k['tanggal'] : ($sdh[0] ?? null), $kas ? 'Kas kecil' : ($sdh[1] ?? null), $kas ? $k['biaya'] : ($sdh[2] ?? null), $uid, now()]);
             $nid = (int)db()->lastInsertId();
-            if ($kas) q('UPDATE transaksi SET rekening_id = ? WHERE id = ?', [rek_default('rek_kas_kecil'), $nid]);
             if ($sdh) q("UPDATE transaksi SET catatan_bayar = 'Sudah dibayar di SIKENDALI sebelum memakai SISMENKEU', sk_tulis = 'ok' WHERE id = ?", [$nid]);
             $n['baru']++;
         }

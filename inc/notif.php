@@ -49,21 +49,6 @@ function notif_pengajuan_baru(array $kandidat): void {
         . tabel_email(array_map(fn($k) => [$k['no_bukti'] . ' · ' . $k['uraian'] . ($k['vendor'] ? ' · ' . $k['vendor'] : ''), rupiah($k['biaya'])], array_slice($b, 0, 15))),
         'peng-baru:' . implode(',', array_column($b, 'ref')));
 }
-/** Finance mencatat/mengubah pengeluaran → Manager perlu memverifikasi (maks. 1 email per jam). */
-function notif_verifikasi_baru(int $n, float $total): void {
-    $nTunggu = (int)val("SELECT COUNT(*) FROM transaksi WHERE status_verif = 'menunggu'");
-    kirim_email(email_peran('manager'), $nTunggu . ' pengeluaran menunggu verifikasi',
-        '<p>' . e(user()['nama'] ?? 'Finance') . ' baru mencatat ' . $n . ' pengeluaran (' . e(rupiah($total)) . '). Saat ini ada <b>' . $nTunggu . '</b> pengeluaran yang menunggu verifikasi Anda.</p>',
-        'verif:' . date('Y-m-d-H'));
-}
-/** Manager mengembalikan pengeluaran → pencatatnya. */
-function notif_dikembalikan(int $uid, array $list, string $catatan): void {
-    $em = val('SELECT email FROM users WHERE id = ?', [$uid]);
-    if (!$em) return;
-    kirim_email([$em], count($list) . ' pengeluaran dikembalikan untuk diperbaiki',
-        '<p>Manager Keuangan mengembalikan pengeluaran berikut dengan catatan: <i>' . e($catatan) . '</i></p>'
-        . tabel_email(array_map(fn($t) => [$t['no_bukti'] . ' · ' . $t['uraian'], rupiah($t['biaya'])], $list)));
-}
 /** Buku bulan ditutup → Pimpinan & Manager. */
 function notif_tutup_buku(string $bulan): void {
     $per = []; foreach (total_per_pos($bulan) as $pid => $v) $per[] = [val('SELECT nama FROM pos WHERE id = ?', [$pid]), rupiah($v)];
@@ -71,7 +56,7 @@ function notif_tutup_buku(string $bulan): void {
         '<p>Total pengeluaran ' . e(bulan_label($bulan)) . ': <b>' . e(rupiah(total_bulan($bulan))) . '</b>.</p>' . tabel_email($per),
         'tutup:' . $bulan . ':' . date('YmdHi'));
 }
-/** Ringkasan harian (dari cron): antrean bayar → Finance, verifikasi → Manager. */
+/** Ringkasan harian (dari cron): antrean bayar → Finance & Manager. */
 function notif_harian(): int {
     $n = 0; $tgl = date('Y-m-d');
     $bel = belum_dibayar();
@@ -80,7 +65,5 @@ function notif_harian(): int {
         $n += kirim_email(email_peran('finance', 'manager'), $bel['n'] . ' pengajuan menunggu dibayar',
             '<p>Total <b>' . e(rupiah($bel['total'])) . '</b>' . ($lama ? ', ' . $lama . ' di antaranya sudah lebih dari 7 hari' : '') . '.</p>', 'harian-bayar:' . $tgl);
     }
-    $v = (int)val("SELECT COUNT(*) FROM transaksi WHERE status_verif = 'menunggu'");
-    if ($v) $n += kirim_email(email_peran('manager'), $v . ' pengeluaran menunggu verifikasi', '<p>Mohon diperiksa di menu Verifikasi.</p>', 'harian-verif:' . $tgl);
     return $n;
 }

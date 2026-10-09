@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 4;
+const SKEMA_VERSI = 5;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -85,6 +85,12 @@ const SKEMA_LANGKAH = [
             "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya steam periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Steam' LIMIT 1",
             "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya service mobil periode', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Service Mobil Operasional Kantor' LIMIT 1",
             "INSERT IGNORE INTO impor_peta (kunci, akun_id, diubah_at) SELECT 'U:lm operasional arroyyan hyr|biaya pembayaran pajak kendaraan', id, NOW() FROM akun WHERE grup = 'Biaya Transportasi' AND nama = 'Pajak Kendaraan' LIMIT 1",
+        ],
+    ],
+    5 => [   // Menu Verifikasi serta Kas & Bank dihapus: semua pengeluaran dianggap final
+        'data' => [
+            "UPDATE transaksi SET status_verif = 'ok', verif_catatan = NULL WHERE status_verif <> 'ok'",
+            "REPLACE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '0')",
         ],
     ],
 ];
