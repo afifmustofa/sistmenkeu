@@ -71,6 +71,7 @@ require __DIR__ . '/inc/header.php';
   <div><h1>Pengeluaran</h1><p><?= $f['semua'] ? 'Semua bulan' : bulan_label($bulan) ?> · <?= count($list) ?> transaksi · <b class="text-body"><?= rupiah($total) ?></b></p></div>
   <div class="d-flex gap-2 flex-wrap">
     <a href="<?= e(url_ganti(['export' => 'xlsx'])) ?>" class="btn btn-light"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+    <?php if (can('impor')): ?><a href="impor.php" class="btn btn-light"><i class="bi bi-file-earmark-arrow-up me-1"></i>Impor Excel</a><?php endif; ?>
     <?php if (boleh_ubah() && !$tutup): ?><a href="transaksi_form.php?bulan=<?= $bulan ?><?= $f['pos'] ? '&pos=' . $f['pos'] : '' ?>" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Catat pengeluaran</a><?php endif; ?>
   </div>
 </div>
