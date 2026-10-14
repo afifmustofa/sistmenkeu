@@ -4,6 +4,15 @@ if (!is_file(__DIR__ . '/../config.php')) {
     exit('File config.php belum ada. Salin config.example.php menjadi config.php lalu isi data database.');
 }
 require_once __DIR__ . '/../config.php';
+// Isian config.php yang terlewat diberi nilai bawaan agar sistem tidak berhenti (lihat config.example.php)
+foreach (['DB_HOST' => 'localhost', 'SK_DB_HOST' => 'localhost', 'SK_DB_NAME' => '', 'SK_DB_USER' => '', 'SK_DB_PASS' => '', 'SK_URL' => '',
+          'GJ_DB_HOST' => 'localhost', 'GJ_DB_NAME' => '', 'GJ_DB_USER' => '', 'GJ_DB_PASS' => '',
+          'APP_NAME' => 'SISMENKEU', 'APP_TAGLINE' => 'Sistem Manajemen Keuangan', 'APP_COMPANY' => 'HYR Leadership Institute',
+          'APP_UNIT' => 'Arroyyan-HYR Character Boarding School', 'APP_URL' => '', 'APP_SECRET' => 'sismenkeu-' . __DIR__,
+          'MAIL_FROM' => '', 'CRON_KEY' => '', 'UPLOAD_DIR' => dirname(__DIR__) . '/uploads', 'MAX_UPLOAD_MB' => 5] as $_k => $_v) {
+    if (!defined($_k)) define($_k, $_v);
+}
+unset($_k, $_v);
 require_once __DIR__ . '/skema.php';
 set_exception_handler('skema_halaman_galat');
 
@@ -30,7 +39,8 @@ function sk_db(): ?PDO {
     static $pdo = false;
     if ($pdo !== false) return $pdo;
     $pdo = null;
-    if (!defined('SK_DB_NAME') || SK_DB_NAME === '') return null;
+    if (SK_DB_NAME === '') return null;
+    if (SK_DB_USER === '') { $GLOBALS['sk_galat'] = 'SK_DB_USER (user database untuk SIKENDALI) belum diisi di config.php.'; return null; }
     try {
         $pdo = new PDO('mysql:host=' . SK_DB_HOST . ';dbname=' . SK_DB_NAME . ';charset=utf8mb4', SK_DB_USER, SK_DB_PASS, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
