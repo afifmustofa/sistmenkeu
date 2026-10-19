@@ -56,7 +56,7 @@ h1, .h1, h2, .h2, h3, .h3, h4, .h4, h5, .h5, h6, .h6 { font-weight: 600; letter-
 .money-lg { white-space: nowrap; }
 
 /* ---------- Bingkai: sidebar + konten ---------- */
-.app { max-width: 1440px; margin: 16px auto; background: var(--frame); border-radius: var(--r-frame); display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: calc(100vh - 32px); padding: 12px; gap: 6px; }
+.app { max-width: none; margin: 0; background: var(--frame); border-radius: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; padding: 12px; gap: 6px; }
 .side { position: sticky; top: 12px; align-self: start; height: calc(100vh - 56px); display: flex; flex-direction: column; padding: 4px 6px 4px 4px; }
 .side-brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 14px; }
 .side-brand a { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 1.12rem; letter-spacing: -.02em; }

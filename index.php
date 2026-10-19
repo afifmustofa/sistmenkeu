@@ -81,7 +81,7 @@ require __DIR__ . '/inc/header.php';
   <div class="col-xl-4"><div class="card h-100"><div class="card-body">
     <div class="card-title-row"><div class="title-with-ico"><span class="title-ico"><i class="bi bi-bell"></i></span><h2>Perlu perhatian</h2></div></div>
     <?php foreach ($perhatian as [$href, $ico, $txt, $btn, $merah]): ?>
-      <a href="<?= e($href) ?>" class="tile d-flex align-items-center gap-2 mb-2"><i class="bi <?= $ico ?> <?= $merah ? 'text-danger' : '' ?>"></i><span class="flex-grow-1 small"><?= $txt ?></span><span class="small fw-semibold text-nowrap"><?= e($btn) ?> ›</span></a>
+      <a href="<?= e($href) ?>" class="tile h-auto d-flex align-items-center gap-2 mb-2"><i class="bi <?= $ico ?> <?= $merah ? 'text-danger' : '' ?>"></i><span class="flex-grow-1 small"><?= $txt ?></span><span class="small fw-semibold text-nowrap"><?= e($btn) ?> ›</span></a>
     <?php endforeach; if (!$perhatian): ?><p class="text-body-secondary small mb-0"><i class="bi bi-check2-circle text-success me-1"></i>Tidak ada yang perlu ditindaklanjuti.</p><?php endif; ?>
   </div></div></div>
   <div class="col-xl-4"><div class="card h-100"><div class="card-body">
