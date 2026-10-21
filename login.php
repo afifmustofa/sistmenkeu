@@ -27,24 +27,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $title = 'Masuk';
+$pesan = $_SESSION['flash'] ?? []; unset($_SESSION['flash']);
 require __DIR__ . '/inc/header.php';
 ?>
-<div class="row justify-content-center" style="margin-top:10vh">
-  <div class="col-sm-8 col-md-5 col-lg-4">
-    <div class="text-center mb-3">
-      <span class="d-inline-grid rounded-4 text-white mb-2" style="width:56px;height:56px;place-items:center;background:linear-gradient(145deg,#3089dc,#1d6fb8);font-size:1.6rem"><i class="bi bi-wallet2"></i></span>
-      <h1 class="h4 mb-0" style="letter-spacing:.04em"><?= e(APP_NAME) ?></h1>
-      <div class="text-body-secondary small"><?= e(APP_TAGLINE) ?> · <?= e(APP_COMPANY) ?></div>
+<div class="lg">
+  <section class="lg-brand" aria-label="<?= e(APP_NAME) ?>">
+    <div class="lg-id">
+      <span class="lg-logo"><i class="bi bi-wallet2"></i></span>
+      <div><b><?= e(APP_NAME) ?></b><span><?= e(APP_TAGLINE) ?></span></div>
     </div>
-    <div class="card"><div class="card-body p-4">
-      <?php if ($err): ?><div class="alert alert-danger py-2"><?= e($err) ?></div><?php endif; ?>
-      <form method="post">
+    <div class="lg-pitch">
+      <h2>Keuangan operasional, rapi dalam satu tempat.</h2>
+      <ul>
+        <li><span><i class="bi bi-credit-card-2-front"></i></span><div><b>Pembayaran pengajuan</b>Pengajuan dana dari SIKENDALI langsung masuk antrean bayar.</div></li>
+        <li><span><i class="bi bi-journal-check"></i></span><div><b>Rekap & tutup buku</b>Laporan bulanan per pos tersusun otomatis dari setiap catatan.</div></li>
+        <li><span><i class="bi bi-file-earmark-spreadsheet"></i></span><div><b>Siap diunduh</b>Semua laporan bisa diekspor ke Excel kapan saja.</div></li>
+      </ul>
+    </div>
+    <small class="lg-foot">&copy; <?= date('Y') ?> <?= e(APP_COMPANY) ?></small>
+  </section>
+
+  <section class="lg-form">
+    <div class="lg-box">
+      <h1>Masuk</h1>
+      <p class="lg-sub">Gunakan akun yang diberikan Superadmin.</p>
+      <?php foreach ($pesan as [$m, $t]): ?><div class="alert alert-<?= e($t) ?> py-2 small"><?= e($m) ?></div><?php endforeach; ?>
+      <?php if ($err): ?><div class="alert alert-danger py-2 small d-flex gap-2"><i class="bi bi-exclamation-circle"></i><span><?= e($err) ?></span></div><?php endif; ?>
+      <form method="post" novalidate>
         <?= csrf_field() ?>
-        <div class="mb-3"><label class="form-label" for="u">Username</label><input id="u" name="username" class="form-control" required autofocus autocomplete="username"></div>
-        <div class="mb-3"><label class="form-label" for="p">Password</label><input id="p" name="password" type="password" class="form-control" required autocomplete="current-password"></div>
-        <button class="btn btn-primary w-100">Masuk</button>
+        <label class="form-label" for="u">Username</label>
+        <div class="lg-field mb-3"><i class="bi bi-person"></i><input id="u" name="username" class="form-control" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="<?= e($_POST['username'] ?? '') ?>" placeholder="mis. finance"></div>
+        <label class="form-label" for="p">Password</label>
+        <div class="lg-field mb-4"><i class="bi bi-lock"></i><input id="p" name="password" type="password" class="form-control" required autocomplete="current-password" placeholder="••••••••">
+          <button type="button" class="lg-eye" aria-label="Tampilkan password" onclick="var p=document.getElementById('p'),s=p.type==='password';p.type=s?'text':'password';this.firstElementChild.className=s?'bi bi-eye-slash':'bi bi-eye';this.setAttribute('aria-label',s?'Sembunyikan password':'Tampilkan password')"><i class="bi bi-eye"></i></button></div>
+        <button class="btn btn-primary lg-btn w-100">Masuk <i class="bi bi-arrow-right ms-1"></i></button>
       </form>
-    </div></div>
-  </div>
+      <div class="lg-note"><i class="bi bi-shield-lock"></i><span>Lupa password? Hubungi Superadmin. Demi keamanan, akun dikunci sementara setelah 5 kali salah memasukkan password.</span></div>
+    </div>
+  </section>
 </div>
 <?php require __DIR__ . '/inc/footer.php';
