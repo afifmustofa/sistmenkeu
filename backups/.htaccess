@@ -1,7 +1,13 @@
-# Blokir akses langsung; nota dibuka lewat nota.php (dengan login)
+# Blokir akses langsung; file dibuka lewat lampiran.php (wajib login)
 <IfModule mod_authz_core.c>
   Require all denied
 </IfModule>
 <IfModule !mod_authz_core.c>
   Deny from all
 </IfModule>
+# Lapisan kedua: jangan pernah menjalankan skrip dari folder ini
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar

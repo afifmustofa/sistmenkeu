@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 5;
+const SKEMA_VERSI = 6;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -93,6 +93,17 @@ const SKEMA_LANGKAH = [
             "REPLACE INTO pengaturan (kunci, nilai) VALUES ('wajib_verifikasi', '0')",
         ],
     ],
+    6 => [   // Pengamanan: catatan login gagal (pembatasan percobaan) & wajib ganti password
+        'tabel' => [
+            "CREATE TABLE IF NOT EXISTS login_gagal (
+               id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(60) NOT NULL, ip VARCHAR(45) NOT NULL, user_agent VARCHAR(200) NULL,
+               created_at DATETIME NOT NULL, INDEX idx_user (username, created_at), INDEX idx_ip (ip, created_at)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+        'kolom' => [
+            ['users', 'wajib_ganti_pw', 'TINYINT NOT NULL DEFAULT 0'],
+        ],
+    ],
 ];
 
 function skema_ada_kolom(PDO $pdo, string $tabel, string $kolom): bool {
@@ -118,9 +129,18 @@ function skema_halaman_galat(Throwable $e): void {
     error_log('[SISMENKEU] ' . $e);
     while (ob_get_level()) ob_end_clean();
     if (!headers_sent()) { http_response_code(500); header('Content-Type: text/html; charset=utf-8'); }
-    $pesan = preg_replace('/ in \/.*$/s', '', $e->getMessage());
-    if (getenv('SISMENKEU_DEBUG')) $pesan .= ' @ ' . $e->getFile() . ':' . $e->getLine();
-    $struktur = preg_match('/Unknown column|doesn\'t exist|Base table or view not found/i', $pesan);
+    $asli = preg_replace('/ in \/.*$/s', '', $e->getMessage());
+    $kode = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+    error_log('[SISMENKEU] kode ' . $kode . ': ' . $asli);
+    // Detail teknis (nama user database, struktur tabel, dll.) hanya untuk Superadmin / mode debug
+    $boleh = getenv('SISMENKEU_DEBUG') || (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['adm']));
+    if ($boleh) $pesan = $asli . (getenv('SISMENKEU_DEBUG') ? ' @ ' . $e->getFile() . ':' . $e->getLine() : '');
+    elseif (preg_match('/\[1045\]|Access denied for user/i', $asli)) $pesan = 'Tidak bisa masuk ke database: username/password database di config.php tidak cocok.';
+    elseif (preg_match('/\[1044\]/', $asli)) $pesan = 'User database belum diberi izin ke database ini (cPanel → MySQL Databases → Add User To Database).';
+    elseif (preg_match('/\[1049\]|Unknown database/i', $asli)) $pesan = 'Nama database di config.php tidak ditemukan.';
+    elseif (preg_match('/\[2002\]|\[2006\]|Connection refused|gone away/i', $asli)) $pesan = 'Server database tidak dapat dihubungi. Coba lagi beberapa saat.';
+    else $pesan = 'Kode kendala ' . $kode . '. Detail tercatat di log server (cPanel → Errors).';
+    $struktur = preg_match('/Unknown column|doesn\'t exist|Base table or view not found/i', $asli);
     echo '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Terjadi kendala</title>'
        . '<style>body{font-family:system-ui,sans-serif;background:#eef1f5;color:#1b1d1c;margin:0;padding:24px}main{max-width:620px;margin:8vh auto;background:#fff;border-radius:16px;padding:28px}'
        . 'h1{font-size:1.3rem;margin:0 0 8px}p{line-height:1.5}code{display:block;background:#f4f5f7;border-radius:8px;padding:10px;font-size:.85rem;white-space:pre-wrap;word-break:break-word}a{color:#1d5fae}</style></head><body><main>'

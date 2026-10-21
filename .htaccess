@@ -1,8 +1,11 @@
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.php
 
-# Lindungi file database/instalasi dari unduhan langsung
-<FilesMatch "\.(sql|md|sqlite)$">
+# Blokir folder & file tersembunyi (.git, .env, .user.ini, dll.)
+<IfModule mod_alias.c>
+  RedirectMatch 404 "(^|/)\.(?!well-known/)"
+</IfModule>
+<FilesMatch "^\.">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -11,8 +14,38 @@ DirectoryIndex index.php
   </IfModule>
 </FilesMatch>
 
+# Blokir file database, cadangan, log, dan dokumentasi dari unduhan langsung
+<FilesMatch "\.(sql|md|sqlite|log|ini|bak|old|orig|swp|dist|zip|gz|tar|json|lock|sh|txt)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# File konfigurasi tidak perlu dibuka lewat browser
+<FilesMatch "^config(\.example)?\.php$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Header keamanan (cadangan bila PHP tidak mengirimnya, mis. untuk file CSS/JS)
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header unset X-Powered-By
+</IfModule>
+
 # Batas unggah nota (sesuaikan bila hosting mengizinkan)
 <IfModule mod_php.c>
   php_value upload_max_filesize 8M
   php_value post_max_size 10M
+  php_flag display_errors off
+  php_flag expose_php off
 </IfModule>

@@ -70,7 +70,7 @@ $lampiran = $tg ? lampiran_ref('tagihan', $id) : [];
 $tplJs = []; foreach ($tpl as $k => $t) $tplJs[$k] = $t['item'];
 
 $title = $tg ? 'Ubah Tagihan' : 'Tagihan Bersama Baru';
-$extra_js = '<script>window.TEMPLATES = ' . json_encode($tplJs) . ';</script>';
+$extra_js = '<script>window.TEMPLATES = ' . json_encode($tplJs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';</script>';
 require __DIR__ . '/inc/header.php';
 ?>
 <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">

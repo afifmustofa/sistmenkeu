@@ -56,6 +56,16 @@ Kebutuhan: PHP 8.0+ dengan `pdo_mysql`, `zip`, `fileinfo`, `mbstring`.
 
 Catatan: file harus **.xlsx** yang terakhir disimpan di Excel/Google Sheets (agar hasil rumus ikut tersimpan). Sheet ASET dilewati — catat lewat Register Aset. Bila susunan file suatu bulan sangat berbeda, gunakan **template impor** (tombol *Unduh template*).
 
+## Keamanan
+
+- **Login**: dikunci 15 menit setelah 5× salah password untuk satu username atau 15× dari satu IP; setiap percobaan gagal tercatat (Pengaturan → Keamanan, Log Aktivitas).
+- **Password**: minimal 8 karakter berisi huruf & angka, tidak memuat username, bukan password umum. Password bawaan `admin123` dan password yang direset Superadmin **wajib diganti** saat masuk. Mengganti password mengeluarkan akun itu dari perangkat lain.
+- **Sesi**: keluar otomatis setelah 2 jam tidak aktif (maks. 12 jam), cookie HttpOnly/SameSite/Secure, terikat ke browser.
+- **Header keamanan**: CSP, X-Frame-Options, nosniff, Referrer-Policy, HSTS (saat HTTPS). Bila `APP_URL` memakai `https://`, akses http otomatis dialihkan ke https.
+- **File sensitif diblokir** (`.htaccess`): `config.php`, `*.sql`, `.git`, folder `inc/`, `uploads/`, `backups/` (skrip di folder unggahan tidak bisa dijalankan).
+- **Halaman error** tidak menampilkan detail teknis (nama user database, dll.) kecuali kepada Superadmin.
+- Setelah instalasi: isi `APP_SECRET` (≥ 32 karakter acak) dan `CRON_KEY` (≥ 16 karakter), aktifkan SSL, lalu **hapus `database.sql` & `data_awal_*.sql` dari server**. Dashboard Superadmin memberi peringatan bila belum.
+
 ## Alur bulanan
 0. Setiap hari: buka **Pembayaran**, bayar pengajuan yang masuk dari SIKENDALI, unggah bukti bayar.
 1. Awal bulan: **Tagihan Bersama → Salin dari bulan lalu**, sesuaikan nominal tagihan baru.

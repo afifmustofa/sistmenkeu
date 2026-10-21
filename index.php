@@ -28,6 +28,7 @@ $akunInfo = []; foreach (daftar_akun() as $a) $akunInfo[(int)$a['id']] = $a;
 $lewat = []; foreach ($ang as $aid => $v) if ($v > 0 && ($cur[$aid] ?? 0) > $v) $lewat[$aid] = ($cur[$aid] ?? 0) - $v;
 
 $perhatian = [];
+if (is_admin()) foreach (keamanan_peringatan() as $_w) $perhatian[] = ['pengaturan.php#keamanan', 'bi-shield-exclamation', e($_w), 'Keamanan', true];
 $ngs = (int)val("SELECT COUNT(*) FROM transaksi WHERE sk_tulis = 'gagal'");
 if ($ngs && boleh_ubah()) $perhatian[] = ['pembayaran.php?tab=lunas', 'bi-exclamation-octagon', $ngs . ' status pembayaran belum terkirim ke SIKENDALI', 'Periksa', true];
 if ($belum['n']) $perhatian[] = ['pembayaran.php', 'bi-credit-card-2-front', $belum['n'] . ' pengajuan SIKENDALI menunggu dibayar (' . rupiah($belum['total']) . ')', 'Bayar', true];

@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/keamanan.php';
 
-if (session_status() === PHP_SESSION_NONE) {
+keamanan_awal();
+if (session_status() === PHP_SESSION_NONE && PHP_SAPI !== 'cli') {
     session_name('SISMENKEU');
-    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => https_aktif()]);
     session_start();
+    sesi_periksa();
 }
 
 // ---------- Konstanta ----------

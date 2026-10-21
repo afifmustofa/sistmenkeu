@@ -34,7 +34,14 @@ const AKSES = [
 function user(): ?array {
     static $u = false;
     if ($u !== false) return $u;
-    $u = empty($_SESSION['uid']) ? null : row('SELECT id, username, nama, role FROM users WHERE id = ? AND aktif = 1', [$_SESSION['uid']]);
+    $u = empty($_SESSION['uid']) ? null : row('SELECT id, username, nama, role, password_hash, wajib_ganti_pw FROM users WHERE id = ? AND aktif = 1', [$_SESSION['uid']]);
+    // password diganti di tempat lain → sesi ini tidak berlaku lagi
+    if ($u && isset($_SESSION['pv']) && !hash_equals($_SESSION['pv'], sesi_sidik_password($u['password_hash']))) {
+        $_SESSION = []; session_regenerate_id(true);
+        $_SESSION['flash'][] = ['Password akun Anda telah diganti. Silakan masuk kembali.', 'warning'];
+        $u = null;
+    }
+    if ($u) { $u['wajib_ganti_pw'] = (int)$u['wajib_ganti_pw'] === 1; unset($u['password_hash']); }
     return $u;
 }
 function role(): string { return user()['role'] ?? ''; }
@@ -56,6 +63,12 @@ function can(string $page): bool {
 function require_login(): array {
     $u = user();
     if (!$u) redirect('login.php');
+    // password bawaan / direset Superadmin → wajib diganti dulu sebelum memakai sistem
+    $hal = basename($_SERVER['SCRIPT_NAME'], '.php');
+    if ($u['wajib_ganti_pw'] && !in_array($hal, ['password', 'logout'], true)) {
+        flash('Demi keamanan, ganti password Anda terlebih dahulu.', 'warning');
+        redirect('password.php');
+    }
     if (!can(basename($_SERVER['SCRIPT_NAME'], '.php'))) {
         http_response_code(403);
         $title = 'Tidak ada akses';

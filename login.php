@@ -5,19 +5,26 @@ if (user()) redirect('index.php');
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    // Jeda kecil setelah beberapa kali gagal agar tidak mudah ditebak
-    $gagal = $_SESSION['gagal_login'] ?? 0;
-    if ($gagal >= 5) sleep(min(5, $gagal - 4));
-    $u = row('SELECT * FROM users WHERE username = ? AND aktif = 1', [trim($_POST['username'] ?? '')]);
-    if ($u && password_verify($_POST['password'] ?? '', $u['password_hash'])) {
-        session_regenerate_id(true);
-        $_SESSION['uid'] = (int)$u['id'];
-        unset($_SESSION['gagal_login']);
-        log_act('Login');
-        redirect('index.php');
+    $un = mb_substr(strtolower(trim($_POST['username'] ?? '')), 0, 60);
+    $pw = (string)($_POST['password'] ?? '');
+    if ($kunci = login_terkunci($un)) {
+        $err = "Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam $kunci menit.";
+    } else {
+        $u = row('SELECT * FROM users WHERE username = ? AND aktif = 1', [$un]);
+        $ok = $u ? password_verify($pw, $u['password_hash']) : password_verify($pw, '$2y$10$nfEW9jtPlFx00KkHd6bJBe2QtGen2Xzp8ZdNUu3OWjdDSoAI328EW');   // waktu proses sama walau username salah
+        if ($u && $ok) {
+            sesi_mulai($u);
+            login_bersihkan($un);
+            if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) q('UPDATE users SET password_hash = ? WHERE id = ?', [$h = password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+            if (cek_password($pw, $un) !== null) { q('UPDATE users SET wajib_ganti_pw = 1 WHERE id = ?', [$u['id']]); }
+            if (isset($h)) $_SESSION['pv'] = sesi_sidik_password($h);
+            log_act('Login dari IP ' . ip_klien());
+            redirect('index.php');
+        }
+        login_catat_gagal($un);
+        usleep(random_int(300000, 700000));
+        $err = 'Username atau password salah.';
     }
-    $_SESSION['gagal_login'] = $gagal + 1;
-    $err = 'Username atau password salah.';
 }
 $title = 'Masuk';
 require __DIR__ . '/inc/header.php';

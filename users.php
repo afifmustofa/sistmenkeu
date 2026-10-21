@@ -10,11 +10,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $un = strtolower(trim($_POST['username'] ?? '')); $nama = trim($_POST['nama'] ?? ''); $role = $_POST['role'] ?? ''; $pw = $_POST['password'] ?? '';
             if (!preg_match('/^[a-z0-9._-]{3,50}$/', $un)) throw new RuntimeException('Username 3–50 karakter: huruf kecil, angka, titik, minus, garis bawah.');
             if ($nama === '' || !isset(ROLES[$role])) throw new RuntimeException('Isi nama dan pilih peran.');
-            if (strlen($pw) < 8) throw new RuntimeException('Password minimal 8 karakter.');
+            if ($g = cek_password($pw, $un)) throw new RuntimeException($g);
             if (val('SELECT id FROM users WHERE username = ?', [$un])) throw new RuntimeException("Username $un sudah dipakai.");
             $em = trim($_POST['email'] ?? '');
             if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Format email tidak valid.');
-            q('INSERT INTO users (username, password_hash, nama, role, email, aktif, created_at) VALUES (?,?,?,?,?,1,?)', [$un, password_hash($pw, PASSWORD_DEFAULT), mb_substr($nama, 0, 100), $role, $em ?: null, now()]);
+            q('INSERT INTO users (username, password_hash, nama, role, email, aktif, wajib_ganti_pw, created_at) VALUES (?,?,?,?,?,1,1,?)', [$un, password_hash($pw, PASSWORD_DEFAULT), mb_substr($nama, 0, 100), $role, $em ?: null, now()]);
             log_act("Tambah pengguna $un ($role)", 'user', (int)db()->lastInsertId());
             flash("Pengguna $un ditambahkan.");
         } elseif ($aksi === 'ubah') {
@@ -25,8 +25,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Format email tidak valid.');
             q('UPDATE users SET nama = ?, role = ?, email = ?, aktif = ? WHERE id = ?', [mb_substr(trim($_POST['nama'] ?? ''), 0, 100), $role, $em ?: null, isset($_POST['aktif']) ? 1 : 0, $uid]);
             if (($pw = $_POST['password'] ?? '') !== '') {
-                if (strlen($pw) < 8) throw new RuntimeException('Password minimal 8 karakter.');
-                q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $uid]);
+                if ($g = cek_password($pw, (string)val('SELECT username FROM users WHERE id = ?', [$uid]))) throw new RuntimeException($g);
+                // password dari Superadmin hanya sementara: pemilik akun wajib menggantinya saat masuk
+                q('UPDATE users SET password_hash = ?, wajib_ganti_pw = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $uid === (int)$me['id'] ? 0 : 1, $uid]);
+                if ($uid === (int)$me['id']) $_SESSION['pv'] = sesi_sidik_password((string)val('SELECT password_hash FROM users WHERE id = ?', [$uid]));
             }
             log_act('Ubah pengguna #' . $uid, 'user', $uid);
             flash('Pengguna diperbarui.');
