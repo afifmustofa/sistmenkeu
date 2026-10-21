@@ -131,7 +131,7 @@ a.kpi:hover { color: var(--ink); background: #efefee; }
 .kpi .kpi-foot { font-size: .76rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .kpi.hot { background: linear-gradient(160deg, var(--brand-2), var(--brand-dark)); color: #fff; }
 .kpi.hot .kpi-top { color: #fff; } .kpi.hot .kpi-ico { background: rgba(255,255,255,.2); } .kpi.hot .kpi-foot { color: rgba(255,255,255,.85); }
-a.kpi.hot:hover { color: #fff; filter: brightness(1.04); }
+a.kpi.hot:hover { color: #fff; background: linear-gradient(160deg, #2a80cf, #113f6d); box-shadow: 0 6px 18px rgba(20,79,134,.28); }
 .stat-card { background: #fff; border-radius: var(--r-card); padding: 16px 18px; height: 100%; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
 a.stat-card:hover { color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .stat-card .head { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1rem; }

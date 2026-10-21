@@ -10,7 +10,7 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
 <title><?= e((($title ?? '') ? $title . ' · ' : '') . APP_NAME . (($title ?? '') === 'Masuk' ? ' – ' . APP_TAGLINE : '')) ?></title>
 <link href="assets/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
 <link href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
-<link href="assets/theme.css?v=2" rel="stylesheet">
+<link href="assets/theme.css?v=3" rel="stylesheet">
 </head>
 <body>
 <?php if (!$u): ?>
