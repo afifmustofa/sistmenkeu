@@ -1,5 +1,15 @@
 <?php
 ob_start();
+/** Logo SISMENKEU tertanam langsung (tidak bergantung pada file gambar / pengaturan MIME server). */
+if (!function_exists('logo_svg')) {
+    function logo_svg(int $px, bool $putih = true, string $class = 'logo'): string {
+        [$bg, $fg] = $putih ? ['#ffffff', '#1d6fb8'] : ['#1d6fb8', '#ffffff'];
+        return '<svg class="' . $class . '" width="' . $px . '" height="' . $px . '" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+             . '<rect width="64" height="64" rx="16" fill="' . $bg . '"/><g fill="' . $fg . '">'
+             . '<rect x="16" y="15" width="25" height="8" rx="4"/><polygon points="40,10.5 52.5,10.5 52.5,23"/><rect x="16" y="15" width="8" height="21" rx="4"/>'
+             . '<rect x="16" y="28" width="32" height="8" rx="4"/><rect x="40" y="28" width="8" height="21" rx="4"/><rect x="16" y="41" width="32" height="8" rx="4"/></g></svg>';
+    }
+}
 $u = user();
 $page = basename($_SERVER['SCRIPT_NAME'], '.php');
 ?><!doctype html>
@@ -76,7 +86,7 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
 <div class="app" id="app">
   <aside class="side" id="side" aria-label="Menu">
     <div class="side-brand">
-      <a href="index.php"><img class="logo" src="assets/logo-putih.svg" alt="" width="36" height="36"><span><?= e(APP_NAME) ?><small><?= e(ROLES[$role] ?? $role) ?></small></span></a>
+      <a href="index.php"><?= logo_svg(36) ?><span><?= e(APP_NAME) ?><small><?= e(ROLES[$role] ?? $role) ?></small></span></a>
       <button type="button" class="side-toggle d-lg-none" onclick="document.getElementById('side').classList.remove('open');document.getElementById('bd').hidden=true" aria-label="Tutup menu"><i class="bi bi-chevron-double-left"></i></button>
     </div>
     <nav class="side-nav">

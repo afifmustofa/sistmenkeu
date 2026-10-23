@@ -1,6 +1,10 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 
+# Pastikan file logo DirectoryIndex index.php ikon dikenali sebagai gambar
+AddType image/svg+xml .svg
+AddType image/x-icon .ico
+
 # Blokir folder & file tersembunyi (.git, .env, .user.ini, dll.)
 <IfModule mod_alias.c>
   RedirectMatch 404 "(^|/)\.(?!well-known/)"
