@@ -1,7 +1,7 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 
-# Pastikan file logo DirectoryIndex index.php ikon dikenali sebagai gambar
+# Pastikan file logo & ikon dikenali sebagai gambar
 AddType image/svg+xml .svg
 AddType image/x-icon .ico
 
