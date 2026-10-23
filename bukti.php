@@ -19,7 +19,7 @@ if (isset($_GET['f'])) {
 }
 $self = 'bukti.php?t=' . $tid . '&k=' . bukti_kunci($tid);
 ?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Bukti bayar <?= e($t['no_bukti']) ?></title>
+<title>Bukti bayar <?= e($t['no_bukti']) ?></title><link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <style>body{font-family:system-ui,sans-serif;background:#eef1f5;color:#1b1d1c;margin:0;padding:24px 16px}main{max-width:560px;margin:4vh auto;background:#fff;border-radius:16px;padding:24px}
 h1{font-size:1.2rem;margin:0 0 4px}.sub{color:#6b7280;font-size:.9rem}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 0;border-bottom:1px solid #eee}td:last-child{text-align:right;font-weight:600}
 a.f{display:block;padding:10px 12px;background:#eef4fb;border-radius:10px;color:#144f86;text-decoration:none;margin-top:8px}</style></head><body><main>

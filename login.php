@@ -33,7 +33,7 @@ require __DIR__ . '/inc/header.php';
 <div class="lg">
   <section class="lg-brand" aria-label="<?= e(APP_NAME) ?>">
     <div class="lg-id">
-      <span class="lg-logo"><i class="bi bi-wallet2"></i></span>
+      <img class="lg-logo" src="assets/logo-putih.svg" alt="" width="46" height="46">
       <div><b><?= e(APP_NAME) ?></b><span><?= e(APP_TAGLINE) ?></span></div>
     </div>
     <div class="lg-pitch">

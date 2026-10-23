@@ -10,7 +10,11 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
 <title><?= e((($title ?? '') ? $title . ' · ' : '') . APP_NAME . (($title ?? '') === 'Masuk' ? ' – ' . APP_TAGLINE : '')) ?></title>
 <link href="assets/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
 <link href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
-<link href="assets/theme.css?v=3" rel="stylesheet">
+<link href="assets/theme.css?v=4" rel="stylesheet">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#1d6fb8">
 </head>
 <body>
 <?php if (!$u): ?>
@@ -71,7 +75,7 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
 <div class="app" id="app">
   <aside class="side" id="side" aria-label="Menu">
     <div class="side-brand">
-      <a href="index.php"><span class="logo"><i class="bi bi-wallet2"></i></span><span><?= e(APP_NAME) ?><small><?= e(ROLES[$role] ?? $role) ?></small></span></a>
+      <a href="index.php"><img class="logo" src="assets/logo-putih.svg" alt="" width="36" height="36"><span><?= e(APP_NAME) ?><small><?= e(ROLES[$role] ?? $role) ?></small></span></a>
       <button type="button" class="side-toggle d-lg-none" onclick="document.getElementById('side').classList.remove('open');document.getElementById('bd').hidden=true" aria-label="Tutup menu"><i class="bi bi-chevron-double-left"></i></button>
     </div>
     <nav class="side-nav">
