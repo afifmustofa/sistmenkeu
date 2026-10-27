@@ -4,6 +4,7 @@
  * Total gaji per perusahaan (Take Home Pay, sama dengan Pengajuan Dana SIGAJI) ditarik menjadi pengeluaran di akun
  * SISMENKEU sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode/perusahaan; ditarik ulang bila angka berubah.
  */
+const GJ_VERSI = 2;   // penanda versi file ini (dicek di halaman Tarik Gaji)
 // Rumus Take Home Pay disamakan PERSIS dengan SIGAJI (includes/functions.php → hitungTotalSlip) dan halaman Pengajuan Dana SIGAJI.
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];
 const GJ_POTONG = ['pinjaman', 'ipl_rumah_dinas', 'keterlambatan'];
@@ -23,11 +24,12 @@ function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
     $kol = gj_kolom();
     $plus = array_values(array_intersect(GJ_TERIMA, $kol)); $minus = array_values(array_intersect(GJ_POTONG, $kol));
     if (!$plus) return [];
-    $exp = '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $plus)) . ')';
-    if ($minus) $exp .= ' - (' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')';
+    $terima = '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $plus)) . ')';
+    $potong = $minus ? '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')' : '0';
+    $exp = "($terima - $potong)";
     [$y, $m] = explode('-', $bulan);
     return gj_rows("SELECT pg.id AS periode_id, pg.perusahaan_id, p.nama AS perusahaan, pg.status,
-                           COUNT(s.id) AS n, COALESCE(SUM($exp), 0) AS total
+                           COUNT(s.id) AS n, COALESCE(SUM($terima), 0) AS penerimaan, COALESCE(SUM($potong), 0) AS potongan, COALESCE(SUM($exp), 0) AS total
                     FROM periode_gaji pg JOIN perusahaan p ON p.id = pg.perusahaan_id
                     LEFT JOIN slip_gaji s ON s.periode_id = pg.id
                     WHERE pg.tahun = ? AND pg.bulan = ?" . ($termasukDraft ? '' : " AND pg.status = 'final'") . "

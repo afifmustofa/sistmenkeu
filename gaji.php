@@ -35,6 +35,7 @@ $title = 'Tarik Gaji';
 require __DIR__ . '/inc/header.php';
 ?>
 <div class="page-head"><h1>Tarik Gaji</h1><p>Total gaji per perusahaan diambil dari <b>SIGAJI</b>, sama dengan halaman <b>Pengajuan Dana</b> di SIGAJI (jumlah Take Home Pay semua slip), lalu dicatat sebagai pengeluaran di akun yang dipetakan.</p></div>
+<?php if (!defined('GJ_VERSI')): ?><div class="alert alert-danger"><b>File <code>inc/gaji.php</code> di server masih versi lama.</b> Upload ulang file tersebut ke folder <code>inc/</code>, lalu muat ulang halaman ini.</div><?php endif; ?>
 <?php if (!gj_aktif()): ?>
   <div class="card"><div class="card-body"><h2 class="h5"><i class="bi bi-plug me-1"></i>Belum disambungkan</h2>
     <ol class="mb-0"><li>cPanel → <b>MySQL® Databases</b> → <i>Add User To Database</i>: tambahkan user database SISMENKEU ke database SIGAJI dengan hak <b>SELECT</b>.</li><li>Isi <code>GJ_DB_NAME</code>, <code>GJ_DB_USER</code>, <code>GJ_DB_PASS</code> di <code>config.php</code>, lalu muat ulang halaman ini.</li></ol></div></div>
@@ -48,17 +49,20 @@ require __DIR__ . '/inc/header.php';
       <div class="card-title-row"><h2>Pengajuan Dana Gaji <?= bulan_label($bulan) ?></h2><a class="small" href="gaji.php?bulan=<?= $bulan ?><?= $draft ? '' : '&draft=1' ?>"><?= $draft ? 'Hanya catat periode final' : 'Ikut catat periode draft' ?></a></div>
       <?php if (!$grup): ?><p class="text-body-secondary mb-0">Belum ada periode gaji <?= bulan_label($bulan) ?> di SIGAJI.</p><?php else: ?>
       <div class="table-responsive"><table class="table table-sm align-middle">
-        <thead><tr><th style="width:36px">No.</th><th>Keterangan</th><th>Status</th><th class="num-col">Total</th><th>Masuk ke akun</th></tr></thead>
+        <thead><tr><th style="width:36px">No.</th><th>Keterangan</th><th>Status</th><th class="num-col">Penerimaan</th><th class="num-col">Potongan</th><th class="num-col">Total (THP)</th><th>Masuk ke akun</th></tr></thead>
         <tbody><?php $no = 0; foreach ($grup as $g): $aid = $map[(int)$g['perusahaan_id']] ?? null; $no++; ?>
           <tr class="<?= $g['status'] !== 'final' && !$draft ? 'text-body-secondary' : '' ?>">
             <td><?= $no ?></td>
             <td>Gaji Karyawan <?= e($g['perusahaan']) ?> bulan <?= e(bulan_label($bulan)) ?><div class="sub"><?= (int)$g['n'] ?> karyawan</div></td>
             <td><span class="status <?= $g['status'] === 'final' ? 'ok' : 'warn' ?>"><?= e($g['status']) ?></span></td>
+            <td class="num-col text-body-secondary"><?= rupiah($g['penerimaan'] ?? $g['total']) ?></td>
+            <td class="num-col text-body-secondary"><?= isset($g['potongan']) ? ((float)$g['potongan'] ? '− ' . rupiah($g['potongan']) : '–') : '?' ?></td>
             <td class="num-col fw-semibold"><?= rupiah($g['total']) ?></td>
             <td class="small"><?= $aid && isset($akunInfo[$aid]) ? e($akunInfo[$aid]['pos_nama'] . ' › ' . label_akun($akunInfo[$aid])) : '<span class="text-warning">belum dipetakan</span>' ?></td></tr>
         <?php endforeach; ?></tbody>
-        <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td class="num-col"><?= rupiah($totalSigaji) ?></td><td></td></tr></tfoot>
+        <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td></td><td></td><td class="num-col"><?= rupiah($totalSigaji) ?></td><td></td></tr></tfoot>
       </table></div>
+      <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code><?= defined('GJ_VERSI') ? '' : ' (rumus lama)' ?>. Potongan = pinjaman + IPL rumah dinas + keterlambatan.</p>
       <?php if (array_filter($grup, fn($g) => $g['status'] !== 'final')): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-hourglass-split me-1"></i>Periode berstatus <b>draft</b> masih bisa berubah di SIGAJI<?= $draft ? '' : ' dan belum dicatat. Klik "Ikut catat periode draft" bila perlu dicatat sekarang' ?>.</p><?php endif; ?>
 
       <h3 class="h6 mt-3">Akan dicatat di <?= e(APP_NAME) ?></h3>
