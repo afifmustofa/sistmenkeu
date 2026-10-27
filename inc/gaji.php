@@ -1,37 +1,42 @@
 <?php
 /**
  * Sambungan ke Sistem Slip Gaji (baca-saja).
- * Total gaji per perusahaan + departemen pada periode bulan yang sama ditarik menjadi pengeluaran di akun SISMENKEU
- * sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode per akun; ditarik ulang bila angka berubah.
+ * Total gaji per perusahaan (Take Home Pay, sama dengan Pengajuan Dana SIGAJI) ditarik menjadi pengeluaran di akun
+ * SISMENKEU sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode/perusahaan; ditarik ulang bila angka berubah.
  */
+// Rumus Take Home Pay disamakan PERSIS dengan SIGAJI (includes/functions.php → hitungTotalSlip) dan halaman Pengajuan Dana SIGAJI.
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];
-const GJ_POTONG = ['pinjaman', 'keterlambatan', 'ipl_rumah_dinas'];
-const GJ_DASAR = ['thp' => 'Take home pay (yang ditransfer ke karyawan)', 'bruto' => 'Total penerimaan (sebelum potongan pinjaman/IPL)'];
+const GJ_POTONG = ['pinjaman', 'ipl_rumah_dinas', 'keterlambatan'];
 
 function gj_kolom(): array {
     static $c = null;
     if ($c === null) { $c = []; try { foreach (gj_rows('SHOW COLUMNS FROM slip_gaji') as $r) $c[] = $r['Field']; } catch (Throwable $e) {} }
     return $c;
 }
-/** Ringkasan gaji per perusahaan + departemen untuk satu bulan: [ ['periode_id','perusahaan_id','perusahaan','departemen','status','n','total'] ] */
+/**
+ * Total gaji per perusahaan untuk satu bulan, sama seperti Pengajuan Dana SIGAJI:
+ * satu baris per periode (perusahaan), total = jumlah Take Home Pay semua slip di periode itu.
+ * Hasil: [ ['periode_id','perusahaan_id','perusahaan','status','n','total'] ]
+ */
 function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
     if (!gj_db()) return [];
     $kol = gj_kolom();
     $plus = array_values(array_intersect(GJ_TERIMA, $kol)); $minus = array_values(array_intersect(GJ_POTONG, $kol));
     if (!$plus) return [];
     $exp = '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $plus)) . ')';
-    if (pengaturan('gaji_dasar', 'thp') === 'thp' && $minus) $exp .= ' - (' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')';
+    if ($minus) $exp .= ' - (' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')';
     [$y, $m] = explode('-', $bulan);
-    return gj_rows("SELECT pg.id AS periode_id, pg.perusahaan_id, p.nama AS perusahaan, COALESCE(k.departemen, '') AS departemen, pg.status,
-                           COUNT(*) AS n, SUM($exp) AS total
+    return gj_rows("SELECT pg.id AS periode_id, pg.perusahaan_id, p.nama AS perusahaan, pg.status,
+                           COUNT(s.id) AS n, COALESCE(SUM($exp), 0) AS total
                     FROM periode_gaji pg JOIN perusahaan p ON p.id = pg.perusahaan_id
-                    JOIN slip_gaji s ON s.periode_id = pg.id JOIN karyawan k ON k.id = s.karyawan_id
+                    LEFT JOIN slip_gaji s ON s.periode_id = pg.id
                     WHERE pg.tahun = ? AND pg.bulan = ?" . ($termasukDraft ? '' : " AND pg.status = 'final'") . "
-                    GROUP BY pg.id, pg.perusahaan_id, p.nama, COALESCE(k.departemen, ''), pg.status
-                    ORDER BY p.nama, departemen", [(int)$y, (int)$m]);
+                    GROUP BY pg.id, pg.perusahaan_id, p.nama, pg.status
+                    ORDER BY p.nama", [(int)$y, (int)$m]);
 }
+/** Pemetaan perusahaan SIGAJI → akun SISMENKEU. */
 function gj_map(): array {
-    $o = []; foreach (rows('SELECT * FROM gaji_map') as $r) $o[$r['perusahaan_id'] . '|' . $r['departemen']] = $r['akun_id'] ? (int)$r['akun_id'] : null;
+    $o = []; foreach (rows("SELECT * FROM gaji_map WHERE departemen = ''") as $r) $o[(int)$r['perusahaan_id']] = $r['akun_id'] ? (int)$r['akun_id'] : null;
     return $o;
 }
 /** Usulan pengeluaran gaji untuk satu bulan, dikelompokkan per periode + akun. */
@@ -39,12 +44,11 @@ function gj_usulan(string $bulan, bool $draft = false): array {
     $map = gj_map(); $akun = []; foreach (daftar_akun() as $a) $akun[(int)$a['id']] = $a;
     $u = [];
     foreach (gj_ringkas($bulan, $draft) as $g) {
-        $aid = $map[$g['perusahaan_id'] . '|' . $g['departemen']] ?? null;
-        if (!$aid || !isset($akun[$aid])) continue;
+        $aid = $map[(int)$g['perusahaan_id']] ?? null;
+        if (!$aid || !isset($akun[$aid]) || !(int)$g['n']) continue;
         $ref = 'gaji:' . $g['periode_id'] . ':' . $aid;
-        $nm = preg_match('/^(biaya\s+)?gaji$/i', trim($akun[$aid]['nama'])) ? 'Tim ' . $akun[$aid]['pos_nama'] : $akun[$aid]['nama'];   // "Biaya Gaji" di pos Dapur → "Tim Dapur"
-        $u[$ref] ??= ['ref' => $ref, 'akun_id' => $aid, 'pos_id' => (int)$akun[$aid]['pos_id'], 'akun' => $nm, 'perusahaan' => $g['perusahaan'], 'status' => $g['status'], 'n' => 0, 'total' => 0.0, 'dept' => []];
-        $u[$ref]['n'] += (int)$g['n']; $u[$ref]['total'] += (float)$g['total']; $u[$ref]['dept'][] = $g['departemen'] ?: '(tanpa departemen)';
+        $u[$ref] = ['ref' => $ref, 'akun_id' => $aid, 'pos_id' => (int)$akun[$aid]['pos_id'], 'akun' => label_akun($akun[$aid]),
+                    'perusahaan' => $g['perusahaan'], 'status' => $g['status'], 'n' => (int)$g['n'], 'total' => (float)$g['total']];
     }
     return $u;
 }
@@ -56,8 +60,8 @@ function gj_terapkan(string $bulan, bool $draft = false): array {
     db()->beginTransaction();
     try {
         foreach ($u as $ref => $g) {
-            $ur = 'Pembayaran Gaji ' . $g['akun'] . ' – Periode ' . bulan_label($bulan);
-            $ket = mb_substr($g['n'] . ' karyawan · ' . implode(', ', array_unique($g['dept'])) . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
+            $ur = mb_substr('Gaji Karyawan ' . $g['perusahaan'] . ' bulan ' . bulan_label($bulan), 0, 255);   // sama dengan Pengajuan Dana SIGAJI
+            $ket = mb_substr($g['n'] . ' karyawan · Take Home Pay sesuai Pengajuan Dana SIGAJI' . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
             $tot = round($g['total'], 2);
             if (isset($ada[$ref])) {
                 $t = $ada[$ref]; unset($ada[$ref]);
