@@ -315,4 +315,5 @@ function salam(): string {
 require_once __DIR__ . '/laporan.php';
 require_once __DIR__ . '/sikendali.php';
 require_once __DIR__ . '/notif.php';
-require_once __DIR__ . '/gaji.php';
+// Rumus gaji SIGAJI (Take Home Pay = Pengajuan Dana). Nama file sengaja beda dari gaji.php di folder utama agar tidak tertukar saat diunggah.
+require_once __DIR__ . (is_file(__DIR__ . '/sigaji.php') ? '/sigaji.php' : '/gaji.php');

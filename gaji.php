@@ -35,7 +35,14 @@ $title = 'Tarik Gaji';
 require __DIR__ . '/inc/header.php';
 ?>
 <div class="page-head"><h1>Tarik Gaji</h1><p>Total gaji per perusahaan diambil dari <b>SIGAJI</b>, sama dengan halaman <b>Pengajuan Dana</b> di SIGAJI (jumlah Take Home Pay semua slip), lalu dicatat sebagai pengeluaran di akun yang dipetakan.</p></div>
-<?php if (!defined('GJ_VERSI')): ?><div class="alert alert-danger"><b>File <code>inc/gaji.php</code> di server masih versi lama.</b> Upload ulang file tersebut ke folder <code>inc/</code>, lalu muat ulang halaman ini.</div><?php endif; ?>
+<?php
+$_rumusFile = (new ReflectionFunction('gj_ringkas'))->getFileName();
+$_rumusBaru = defined('GJ_VERSI') && GJ_VERSI >= 3;
+if (!$_rumusBaru): ?>
+  <div class="alert alert-danger"><b>Rumus gaji di server masih versi lama</b>, jadi total belum sama dengan Pengajuan Dana SIGAJI.<br>
+  Server sedang memakai file: <code><?= e($_rumusFile) ?></code><br>
+  Upload <b>sigaji.php</b> dan <b>helpers.php</b> ke folder <code><?= e(dirname($_rumusFile)) ?></code>, lalu muat ulang halaman ini.</div>
+<?php endif; ?>
 <?php if (!gj_aktif()): ?>
   <div class="card"><div class="card-body"><h2 class="h5"><i class="bi bi-plug me-1"></i>Belum disambungkan</h2>
     <ol class="mb-0"><li>cPanel → <b>MySQL® Databases</b> → <i>Add User To Database</i>: tambahkan user database SISMENKEU ke database SIGAJI dengan hak <b>SELECT</b>.</li><li>Isi <code>GJ_DB_NAME</code>, <code>GJ_DB_USER</code>, <code>GJ_DB_PASS</code> di <code>config.php</code>, lalu muat ulang halaman ini.</li></ol></div></div>
@@ -62,7 +69,7 @@ require __DIR__ . '/inc/header.php';
         <?php endforeach; ?></tbody>
         <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td></td><td></td><td class="num-col"><?= rupiah($totalSigaji) ?></td><td></td></tr></tfoot>
       </table></div>
-      <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code><?= defined('GJ_VERSI') ? '' : ' (rumus lama)' ?>. Potongan = pinjaman + IPL rumah dinas + keterlambatan.</p>
+      <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code>. Total = Take Home Pay (sama dengan Pengajuan Dana SIGAJI); potongan = pinjaman + IPL rumah dinas + keterlambatan.<br><i class="bi bi-file-earmark-code me-1"></i>Rumus: <code><?= e(basename(dirname($_rumusFile)) . '/' . basename($_rumusFile)) ?></code> <?= $_rumusBaru ? '<span class="status ok">versi terbaru</span>' : '<span class="status bad">versi lama</span>' ?></p>
       <?php if (array_filter($grup, fn($g) => $g['status'] !== 'final')): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-hourglass-split me-1"></i>Periode berstatus <b>draft</b> masih bisa berubah di SIGAJI<?= $draft ? '' : ' dan belum dicatat. Klik "Ikut catat periode draft" bila perlu dicatat sekarang' ?>.</p><?php endif; ?>
 
       <h3 class="h6 mt-3">Akan dicatat di <?= e(APP_NAME) ?></h3>
