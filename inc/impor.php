@@ -334,7 +334,8 @@ function imp_baca_template(array $book, string $namaFile): array {
             foreach ($rows as $r) {
                 if (!$hc) { foreach ($r as $c => $v) if (is_string($v)) $hc[imp_norm($v)] = $c; if (!isset($hc['bulan'])) $hc = null; continue; }
                 $bl = imp_bulan_sel($r[$hc['bulan']] ?? null); if (!$bl) continue;
-                $periode[$bl] = ['siswa' => ($x = imp_angka($r[$hc['jumlah siswa']] ?? null)) ? (int)$x : null, 'hari' => ($x = imp_angka($r[$hc['jumlah hari']] ?? null)) ? (int)$x : null];
+                $periode[$bl] = ['siswa' => ($x = imp_angka(isset($hc['jumlah siswa']) ? ($r[$hc['jumlah siswa']] ?? null) : null)) ? (int)$x : null,
+                                 'hari' => ($x = imp_angka(isset($hc['jumlah hari']) ? ($r[$hc['jumlah hari']] ?? null) : null)) ? (int)$x : null];
             }
             continue;
         }
@@ -508,10 +509,12 @@ function imp_batalkan(int $bid, array $me): int {
     if (!$b || $b['status'] !== 'aktif') throw new RuntimeException('Impor tidak ditemukan atau sudah dibatalkan.');
     foreach (array_unique(array_column(rows("SELECT DISTINCT bulan FROM transaksi WHERE sumber_ref LIKE ?", ['imp:' . $bid . ':%']), 'bulan')) as $bl) wajib_buka($bl);
     db()->beginTransaction();
-    $ids = array_column(rows("SELECT id FROM transaksi WHERE sumber_ref LIKE ?", ['imp:' . $bid . ':%']), 'id');
-    foreach ($ids as $id) { $lama = row('SELECT * FROM transaksi WHERE id = ?', [$id]); q('DELETE FROM transaksi WHERE id = ?', [$id]); riwayat((int)$id, 'hapus', $lama); }
-    q("UPDATE impor_batch SET status = 'batal', dibatalkan_oleh = ?, dibatalkan_at = ? WHERE id = ?", [$me['id'], now(), $bid]);
-    db()->commit();
+    try {
+        $ids = array_column(rows("SELECT id FROM transaksi WHERE sumber_ref LIKE ?", ['imp:' . $bid . ':%']), 'id');
+        foreach ($ids as $id) { $lama = row('SELECT * FROM transaksi WHERE id = ?', [$id]); q('DELETE FROM transaksi WHERE id = ?', [$id]); riwayat((int)$id, 'hapus', $lama); }
+        q("UPDATE impor_batch SET status = 'batal', dibatalkan_oleh = ?, dibatalkan_at = ? WHERE id = ?", [$me['id'], now(), $bid]);
+        db()->commit();
+    } catch (Throwable $e) { db()->rollBack(); throw $e; }
     log_act('Batalkan impor ' . $b['nama_file'] . ': ' . count($ids) . ' pengeluaran dihapus', 'impor', $bid);
     return count($ids);
 }
@@ -531,7 +534,7 @@ function imp_template_xlsx(): Xlsx {
         $a->row([['v' => $r['pos'], 's' => 3], ['v' => label_akun($r), 's' => 3], ['v' => '', 's' => 3]]);
     $p = $x->sheet('Periode')->cols([12, 16, 14]);
     $p->row([['v' => 'Bulan', 's' => 2], ['v' => 'Jumlah siswa', 's' => 2], ['v' => 'Jumlah hari', 's' => 2]]);
-    for ($m = 1; $m <= 9; $m++) $p->row([sprintf('2026-%02d', $m), '', '']);
+    $th = (int)date('Y'); for ($m = 1; $m <= 12; $m++) $p->row([sprintf('%04d-%02d', $th, $m), '', '']);
     $h = $x->sheet('Petunjuk')->cols([110]);
     foreach (['PETUNJUK TEMPLATE IMPOR ' . APP_NAME, '',
               '1. Satu baris = satu pengeluaran. Satu file boleh berisi beberapa bulan sekaligus.',

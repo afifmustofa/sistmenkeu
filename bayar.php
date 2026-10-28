@@ -23,6 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             $adaBukti = (int)val("SELECT COUNT(*) FROM lampiran WHERE ref_tipe = 'bayar' AND ref_id = ?", [$id]);
             if (!$adaBukti && !daftar_upload('bukti')) throw new RuntimeException('Unggah bukti bayar (foto/PDF transfer, kwitansi, atau tanda terima).');
             foreach (daftar_upload('bukti') as $f) cek_upload($f);
+            if ($isCash && $poSk['kas_diterima_at'] && (abs((float)$poSk['kas_nominal'] - $nom) > 0.5 || $poSk['kas_tanggal'] !== $tg))
+                throw new RuntimeException('Procurement sudah mengonfirmasi menerima uang cash di SIKENDALI, jadi tanggal/nominal penyerahan tidak bisa diubah lagi.');
             $rek = str_starts_with((string)$t['sumber_ref'], 'peng:') ? sk_rekening((int)substr($t['sumber_ref'], 5)) : null;
             $rekTeks = $poSk && $poSk['cara'] === 'cash' ? 'Tunai ke Procurement' : ($rek['teks'] ?? $t['rekening_bayar']);   // salinan rekening saat dibayar
             q("UPDATE transaksi SET status_bayar = 'dibayar', tgl_bayar = ?, metode_bayar = ?, nominal_bayar = ?, rekening_bayar = ?, catatan_bayar = ?, dibayar_oleh = ?, dibayar_at = ? WHERE id = ?",

@@ -15,6 +15,7 @@ function email_peran(string ...$roles): array {
 function kirim_email(array $tujuan, string $subjek, string $isiHtml, ?string $kunci = null): int {
     $tujuan = array_values(array_unique(array_filter(array_map('trim', $tujuan), fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL))));
     if (!$tujuan || !notif_aktif()) return 0;
+    if ($kunci !== null && strlen($kunci) > 120) $kunci = substr($kunci, 0, 70) . '#' . sha1($kunci);   // kolom kunci maks 120 karakter
     if ($kunci && val("SELECT COUNT(*) FROM notifikasi_log WHERE kunci = ? AND status = 'terkirim'", [$kunci])) return 0;
     $url = defined('APP_URL') ? rtrim(APP_URL, '/') . '/' : '';
     $html = '<!doctype html><html><body style="margin:0;background:#eef1f5;font-family:Arial,sans-serif;color:#1b1d1c">'

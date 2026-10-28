@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Pengaturan sambungan tersimpan. Data yang ditarik berikutnya memakai akun baru; data lama bisa dipindah lewat Ubah pengeluaran.');
         }
     } catch (RuntimeException $e) { flash($e->getMessage(), 'danger'); }
+    catch (PDOException $e) { error_log('[SISMENKEU] SIKENDALI: ' . $e->getMessage()); flash('Gagal membaca/menyimpan data SIKENDALI. Periksa sambungan database SIKENDALI lalu coba lagi.', 'danger'); }
     redirect('sikendali.php?bulan=' . $bulan);
 }
 

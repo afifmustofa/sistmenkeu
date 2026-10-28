@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $alok[] = [(int)$aid, $p];
         }
         $baru = !$tg;
+        foreach (daftar_upload('lampiran') as $f) cek_upload($f);   // periksa file sebelum menyimpan agar tidak tercatat dobel saat diulang
         $id = simpan_tagihan($tg ? $id : null, $form, $alok, (int)$me['id']);
         simpan_lampiran_field('lampiran', 'tagihan', $id);
         log_act(($baru ? 'Catat' : 'Ubah') . ' tagihan bersama ' . $form['nama'] . ' ' . rupiah($form['total']), 'tagihan', $id);

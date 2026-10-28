@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $d = imp_ambil_sementara($token);
             if (!$d) throw new RuntimeException('Data pratinjau sudah kedaluwarsa. Unggah ulang filenya.');
             $akunBagian = [];
-            foreach ($_POST['bagian'] ?? [] as $hex => $aid) $akunBagian[(string)hex2bin(preg_replace('/[^0-9a-f]/', '', (string)$hex))] = (int)$aid;
+            foreach ($_POST['bagian'] ?? [] as $hex => $aid) { $hx = preg_replace('/[^0-9a-f]/', '', (string)$hex); if ($hx !== '' && strlen($hx) % 2 === 0) $akunBagian[(string)hex2bin($hx)] = (int)$aid; }
             $akunBaris = array_map('intval', $_POST['akun'] ?? []);
             $ikut = array_map(fn($v) => (bool)$v, $_POST['ikut'] ?? []);
             foreach ($_POST['siswa'] ?? [] as $bl => $n) if (bulan_valid($bl) && (int)$n > 0) $d['periode'][$bl]['siswa'] = (int)$n;

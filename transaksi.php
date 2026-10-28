@@ -8,21 +8,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
     csrf_check();
     $ids = array_map('intval', (array)($_POST['hapus'] ?? []));
     try {
-        $n = 0;
+        // periksa semua dulu, baru hapus (tidak ada yang terhapus sebagian bila salah satu ditolak)
+        $hapus = [];
         foreach ($ids as $hid) {
             $t = row('SELECT * FROM transaksi WHERE id = ?', [$hid]);
             if (!$t) continue;
             wajib_buka($t['bulan']);
             if ($t['sumber'] === 'tagihan') throw new RuntimeException($t['no_bukti'] . ' adalah bagian tagihan bersama; hapus lewat menu Tagihan Bersama.');
-            riwayat($hid, 'hapus', $t, []);
-            hapus_lampiran_ref('transaksi', $hid);
-            q('DELETE FROM transaksi WHERE id = ?', [$hid]);
             if (str_starts_with($t['sumber'], 'sk_')) throw new RuntimeException($t['no_bukti'] . ' berasal dari SIKENDALI; batalkan di SIKENDALI lalu hapus lewat menu Tarik SIKENDALI.');
-            log_act('Hapus pengeluaran ' . $t['no_bukti'] . ' (' . $t['uraian'] . ', ' . rupiah($t['biaya']) . ')', 'transaksi', $hid);
-            $n++;
+            if ($t['sumber'] === 'gaji') throw new RuntimeException($t['no_bukti'] . ' berasal dari SIGAJI; atur lewat menu Tarik Gaji.');
+            $hapus[] = $t;
         }
-        if ($n) flash($n . ' pengeluaran dihapus.');
-    } catch (RuntimeException $e) { flash($e->getMessage(), 'danger'); }
+        db()->beginTransaction();
+        foreach ($hapus as $t) {
+            riwayat((int)$t['id'], 'hapus', $t, []);
+            q('DELETE FROM transaksi WHERE id = ?', [$t['id']]);
+            log_act('Hapus pengeluaran ' . $t['no_bukti'] . ' (' . $t['uraian'] . ', ' . rupiah($t['biaya']) . ')', 'transaksi', (int)$t['id']);
+        }
+        db()->commit();
+        foreach ($hapus as $t) hapus_lampiran_ref('transaksi', (int)$t['id']);
+        if ($hapus) flash(count($hapus) . ' pengeluaran dihapus.');
+    } catch (RuntimeException $e) { if (db()->inTransaction()) db()->rollBack(); flash($e->getMessage(), 'danger'); }
     redirect(url_ganti([]));
 }
 

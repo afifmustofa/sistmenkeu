@@ -12,7 +12,7 @@ $ang = anggaran_per_akun($bulan); $angTot = array_sum($ang);
 $tren = tren_total($bulan, 6);
 $skTot = (float)val("SELECT COALESCE(SUM(biaya),0) FROM transaksi WHERE bulan = ? AND sumber IN ('sk_pengajuan','sk_kas')", [$bulan]);
 $skPending = 0; $skOk = false;
-if (sk_aktif() && boleh_ubah() && sk_db()) { $skOk = true; $h = sk_bandingkan($bulan); $skPending = count($h['baru']) + count($h['berubah']); }
+if (sk_aktif() && boleh_ubah() && sk_db()) { try { $h = sk_bandingkan($bulan); $skPending = count($h['baru']) + count($h['berubah']); $skOk = true; } catch (Throwable $e) { error_log('[SISMENKEU] dashboard SIKENDALI: ' . $e->getMessage()); } }
 $belum = belum_dibayar();
 $posAll = daftar_pos();
 $dapur = null; foreach ($posAll as $p) if ($p['per_siswa'] === 'hari') { $dapur = $p; break; }

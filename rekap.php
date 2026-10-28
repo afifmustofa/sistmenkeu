@@ -19,7 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             flash('Data periode tersimpan.');
         } elseif ($aksi === 'tutup') {
             wajib_buka($bulan);
-            if (sk_aktif() && sk_db()) sk_terapkan($bulan);   // pastikan data SIKENDALI terbaru ikut sebelum dikunci
+            if (sk_aktif() && sk_db()) {   // pastikan data SIKENDALI terbaru ikut sebelum dikunci
+                try { sk_terapkan($bulan); } catch (PDOException $e) { error_log('[SISMENKEU] tutup buku: ' . $e->getMessage()); throw new RuntimeException('Gagal menarik data SIKENDALI terbaru, buku belum ditutup. Coba lagi beberapa saat lagi.'); }
+            }
             q("UPDATE periode SET status = 'tutup', ditutup_oleh = ?, ditutup_at = ? WHERE bulan = ?", [$me['id'], now(), $bulan]);
             log_act('Tutup buku ' . bulan_label($bulan) . ' (total ' . rupiah(total_bulan($bulan)) . ')', 'periode');
             notif_tutup_buku($bulan);

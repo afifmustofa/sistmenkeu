@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $par = [$pid, trim($_POST['grup'] ?? '') ?: null, mb_substr($nama, 0, 150), (int)($_POST['urutan'] ?? 0), isset($_POST['aktif']) ? 1 : 0];
             if ($aid) {
                 q('UPDATE akun SET pos_id=?, grup=?, nama=?, urutan=?, aktif=? WHERE id=?', [...$par, $aid]);
-                q('UPDATE transaksi SET pos_id = ? WHERE akun_id = ?', [$pid, $aid]);   // akun pindah pos: transaksinya ikut
+                // akun pindah pos: transaksinya ikut, kecuali bulan yang sudah tutup buku (angkanya terkunci)
+                q("UPDATE transaksi SET pos_id = ? WHERE akun_id = ? AND bulan NOT IN (SELECT bulan FROM periode WHERE status = 'tutup')", [$pid, $aid]);
             } else { q('INSERT INTO akun (pos_id, grup, nama, urutan, aktif) VALUES (?,?,?,?,?)', $par); $aid = (int)db()->lastInsertId(); }
             log_act('Simpan akun ' . $nama, 'akun', $aid);
             flash('Akun ' . $nama . ' tersimpan.');

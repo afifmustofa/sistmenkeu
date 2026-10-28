@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash("Gaji " . bulan_label($bulan) . " ditarik: {$n['baru']} baru, {$n['ubah']} diperbarui, {$n['hapus']} dihapus.");
         }
     } catch (RuntimeException $e) { flash($e->getMessage(), 'danger'); }
+    catch (PDOException $e) { error_log('[SISMENKEU] Tarik gaji: ' . $e->getMessage()); flash('Gagal membaca data SIGAJI. Periksa sambungan database SIGAJI lalu coba lagi.', 'danger'); }
     redirect('gaji.php?bulan=' . $bulan . ($draft ? '&draft=1' : ''));
 }
 
@@ -92,7 +93,7 @@ if (!$_rumusBaru): ?>
         <div class="d-flex justify-content-between py-1 border-bottom small"><span><?= e($u2['perusahaan']) ?> → <b><?= e($u2['akun']) ?></b></span>
           <span class="tnum"><?= rupiah($u2['total']) ?> <?= !$t ? '<span class="status ok">baru</span>' : (abs((float)$t['biaya'] - $u2['total']) > 0.5 ? '<span class="status warn">berubah dari ' . rupiah($t['biaya']) . '</span>' : '<span class="status muted">sudah</span>') ?></span></div>
       <?php endforeach; if (!$usulan): ?><p class="sub">Belum ada yang bisa dicatat: petakan dulu tiap perusahaan ke akun <?= e(APP_NAME) ?> di samping<?= $draft ? '' : ', dan pastikan periodenya sudah final di SIGAJI' ?>.</p><?php endif; ?>
-      <?php foreach ($ada as $ref => $t) if (!isset($usulan[$ref])): ?><div class="d-flex justify-content-between py-1 border-bottom small text-danger"><span><?= e($t['uraian']) ?></span><span>akan dihapus (tidak lagi dipetakan / bukan periode final)</span></div><?php endif; ?>
+      <?php foreach ($ada as $ref => $t) if (!isset($usulan[$ref])): ?><div class="d-flex justify-content-between py-1 border-bottom small text-danger"><span><?= e($t['uraian']) ?></span><span>akan dihapus (tidak lagi dipetakan / periode sudah tidak ada di SIGAJI)</span></div><?php endif; ?>
       <?php if (!bulan_tutup($bulan)): ?><button class="btn btn-primary mt-3" name="tarik" value="1"><i class="bi bi-cloud-arrow-down me-1"></i>Simpan pemetaan & tarik gaji <?= bulan_label($bulan) ?></button><?php else: ?><div class="lock-note mt-3"><i class="bi bi-lock-fill"></i>Bulan sudah tutup buku</div><?php endif; ?>
       <?php endif; ?>
     </div></div>

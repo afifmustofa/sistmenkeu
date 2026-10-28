@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $aksi = $_POST['aksi'] ?? 'simpan';
     db()->beginTransaction();
+    try {
     if ($aksi === 'salin' || $aksi === 'dari_realisasi') {
         $src = $aksi === 'salin' ? anggaran_per_akun($lalu) : total_per_akun($lalu);
         foreach ($src as $aid => $v) q('INSERT INTO anggaran (bulan, akun_id, nominal) VALUES (?,?,?) ON DUPLICATE KEY UPDATE nominal = VALUES(nominal)', [$bulan, $aid, round($v)]);
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = 'Anggaran ' . bulan_label($bulan) . " tersimpan ($n akun).";
     }
     db()->commit();
+    } catch (Throwable $e) { db()->rollBack(); throw $e; }
     log_act($msg, 'anggaran');
     flash($msg);
     redirect('anggaran.php?bulan=' . $bulan);

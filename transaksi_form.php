@@ -56,13 +56,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($l) { @unlink(UPLOAD_DIR . '/' . $l['file_path']); q('DELETE FROM lampiran WHERE id = ?', [$l['id']]); flash('Lampiran dihapus.'); }
                 redirect('transaksi_form.php?id=' . $id . '&kembali=' . urlencode($kembali));
             }
+            foreach (daftar_upload('lampiran') as $f) cek_upload($f);   // periksa file dulu agar data tidak tersimpan setengah
             if ($dariSk) {
                 // Data SIKENDALI: nominal & tanggal mengikuti SIKENDALI; yang boleh diubah hanya penempatan akun & catatan
                 $akun = (int)($_POST['akun'][0] ?? 0);
                 if (!isset($akunAll[$akun])) throw new RuntimeException('Pilih akun biaya.');
                 q('UPDATE transaksi SET akun_id = ?, pos_id = ?, subkelompok = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
                   [$akun, (int)$akunAll[$akun]['pos_id'], mb_substr(trim($_POST['sub'][0] ?? ''), 0, 100) ?: null, mb_substr(trim($_POST['ket'][0] ?? ''), 0, 255) ?: null, $me['id'], now(), $id]);
-                riwayat($id, 'ubah', $trx);
             } else {
                 $b = baca_baris($_POST, 0, $akunAll, null, $bulan);
                 if (!$b) throw new RuntimeException('Isi uraian dan biaya.');
@@ -84,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($b) $baris[] = $b;
         }
         if (!$baris) throw new RuntimeException('Isi minimal satu baris pengeluaran.');
+        if (count($baris) === 1) foreach (daftar_upload('lampiran') as $f) cek_upload($f);   // periksa file sebelum menyimpan agar tidak tercatat dobel saat diulang
         db()->beginTransaction();
         $prefix = 'TRX-' . str_replace('-', '', substr($bulan, 2)) . '-';
         $idPertama = null;
