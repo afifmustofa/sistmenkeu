@@ -4,7 +4,7 @@
  * Total gaji per perusahaan (Take Home Pay, sama dengan Pengajuan Dana SIGAJI) ditarik menjadi pengeluaran di akun
  * SISMENKEU sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode/perusahaan; ditarik ulang bila angka berubah.
  */
-const GJ_VERSI = 5;   // penanda versi file ini (dicek di halaman Tarik Gaji)
+const GJ_VERSI = 6;   // penanda versi file ini (dicek di halaman Tarik Gaji)
 // Rumus Take Home Pay disamakan PERSIS dengan SIGAJI (includes/functions.php → hitungTotalSlip) dan halaman Pengajuan Dana SIGAJI.
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];
 const GJ_POTONG = ['pinjaman', 'ipl_rumah_dinas', 'keterlambatan'];
@@ -24,10 +24,11 @@ function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
     $kol = gj_kolom();
     $plus = array_values(array_intersect(GJ_TERIMA, $kol)); $minus = array_values(array_intersect(GJ_POTONG, $kol));
     if (!$plus) return [];
-    // Karyawan yang gajinya diprorata (masuk/keluar di tengah bulan) dibayar sebesar prorata, bukan gaji pokok penuh:
-    // sama dengan Form Pengajuan Dana SIGAJI.
-    $prorata = in_array('prorata', $plus, true) && in_array('gaji_pokok', $plus, true);
-    $terima = '(' . implode(' + ', array_map(fn($k) => ($prorata && $k === 'gaji_pokok') ? "(CASE WHEN COALESCE(s.`prorata`,0) > 0 THEN 0 ELSE COALESCE(s.`gaji_pokok`,0) END)" : "COALESCE(s.`$k`,0)", $plus)) . ')';
+    // Karyawan yang gajinya diprorata (masuk/keluar di tengah bulan) dibayar sebesar prorata menggantikan gaji tetap
+    // (gaji pokok + tunjangan jabatan + tunjangan kehadiran), sama dengan Form Pengajuan Dana SIGAJI.
+    $prorata = in_array('prorata', $plus, true);
+    $tetap = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran'];
+    $terima = '(' . implode(' + ', array_map(fn($k) => ($prorata && in_array($k, $tetap, true)) ? "(CASE WHEN COALESCE(s.`prorata`,0) > 0 THEN 0 ELSE COALESCE(s.`$k`,0) END)" : "COALESCE(s.`$k`,0)", $plus)) . ')';
     $potong = $minus ? '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')' : '0';
     $exp = "($terima - $potong)";
     [$y, $m] = explode('-', $bulan);
@@ -128,7 +129,7 @@ function gj_diagnosa(string $bulan): array {
         }
         if ($hasil['kolom']) {
             $sel = implode(', ', array_map(fn($k) => "COALESCE(SUM(s.`$k`),0) AS `$k`", $hasil['kolom']));
-            if (in_array('prorata', $hasil['kolom'], true)) $sel .= ", COALESCE(SUM(CASE WHEN s.prorata > 0 THEN s.gaji_pokok ELSE 0 END),0) AS gp_prorata";
+            if (in_array('prorata', $hasil['kolom'], true)) $sel .= ", COALESCE(SUM(CASE WHEN s.prorata > 0 THEN s.gaji_pokok ELSE 0 END),0) AS gp_prorata, COALESCE(SUM(CASE WHEN s.prorata > 0 THEN s.tunj_jabatan ELSE 0 END),0) AS tj_prorata, COALESCE(SUM(CASE WHEN s.prorata > 0 THEN s.tunj_kehadiran ELSE 0 END),0) AS tk_prorata";
             $hasil['per_perusahaan'] = gj_rows("SELECT p.nama AS perusahaan, $sel FROM periode_gaji pg JOIN perusahaan p ON p.id = pg.perusahaan_id
                                                 LEFT JOIN slip_gaji s ON s.periode_id = pg.id WHERE pg.tahun = ? AND pg.bulan = ? GROUP BY p.nama ORDER BY p.nama", [$y, $m]);
         }
