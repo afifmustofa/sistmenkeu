@@ -8,9 +8,6 @@ $draft = !empty($_GET['draft']) || !empty($_POST['draft']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
-        if (isset($_POST['pd']) && is_array($_POST['pd']) && gj_db()) {
-            if (gj_simpan_koreksi($_POST['pd'], gj_ringkas($bulan, true))) log_act('Sesuaikan total gaji dengan Pengajuan Dana ' . bulan_label($bulan), 'gaji');
-        }
         if (($_POST['aksi'] ?? '') === 'map') {
             foreach ($_POST['map'] ?? [] as $pid => $aid) {
                 q("INSERT INTO gaji_map (perusahaan_id, departemen, akun_id) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE akun_id = VALUES(akun_id)", [(int)$pid, (int)$aid ?: null]);
@@ -33,9 +30,7 @@ $usulan = $ok ? gj_usulan($bulan, $draft) : [];
 $ada = []; foreach (rows("SELECT * FROM transaksi WHERE sumber = 'gaji' AND bulan = ?", [$bulan]) as $t) $ada[$t['sumber_ref']] = $t;
 $perusahaan = $ok ? gj_rows('SELECT id, nama FROM perusahaan ORDER BY nama') : [];
 $akunInfo = []; foreach (daftar_akun() as $a) $akunInfo[(int)$a['id']] = $a;
-$kor = gj_koreksi();
 $totalSigaji = array_sum(array_map(fn($g) => (float)$g['total'], $grup));
-$totalPD = array_sum(array_map(fn($g) => $kor[(int)$g['periode_id']] ?? (float)$g['total'], $grup));
 $title = 'Tarik Gaji';
 require __DIR__ . '/inc/header.php';
 ?>
@@ -61,32 +56,26 @@ if (!$_rumusBaru): ?>
       <div class="card-title-row"><h2>Pengajuan Dana Gaji <?= bulan_label($bulan) ?></h2><a class="small" href="gaji.php?bulan=<?= $bulan ?><?= $draft ? '' : '&draft=1' ?>"><?= $draft ? 'Hanya catat periode final' : 'Ikut catat periode draft' ?></a></div>
       <?php if (!$grup): ?><p class="text-body-secondary mb-0">Belum ada periode gaji <?= bulan_label($bulan) ?> di SIGAJI.</p><?php else: ?>
       <div class="table-responsive"><table class="table table-sm align-middle">
-        <thead><tr><th style="width:36px">No.</th><th>Keterangan</th><th>Status</th><th class="num-col">Penerimaan</th><th class="num-col">Potongan</th><th class="num-col">THP slip</th><th class="num-col" style="min-width:150px">Total Pengajuan Dana</th><th>Masuk ke akun</th></tr></thead>
+        <thead><tr><th style="width:36px">No.</th><th>Keterangan</th><th>Status</th><th class="num-col">Total</th><th>Masuk ke akun</th></tr></thead>
         <tbody><?php $no = 0; foreach ($grup as $g): $aid = $map[(int)$g['perusahaan_id']] ?? null; $no++; ?>
           <tr class="<?= $g['status'] !== 'final' && !$draft ? 'text-body-secondary' : '' ?>">
             <td><?= $no ?></td>
             <td>Gaji Karyawan <?= e($g['perusahaan']) ?> bulan <?= e(bulan_label($bulan)) ?><div class="sub"><?= (int)$g['n'] ?> karyawan</div></td>
             <td><span class="status <?= $g['status'] === 'final' ? 'ok' : 'warn' ?>"><?= e($g['status']) ?></span></td>
-            <td class="num-col text-body-secondary"><?= rupiah($g['penerimaan'] ?? $g['total']) ?></td>
-            <td class="num-col text-body-secondary"><?= isset($g['potongan']) ? ((float)$g['potongan'] ? '− ' . rupiah($g['potongan']) : '–') : '?' ?></td>
-            <td class="num-col text-body-secondary"><?= rupiah($g['total']) ?></td>
-            <?php $pdv = $kor[(int)$g['periode_id']] ?? null; ?>
-            <td class="num-col"><input class="form-control form-control-sm text-end fw-semibold tnum" name="pd[<?= (int)$g['periode_id'] ?>]" inputmode="numeric" value="<?= e(number_format($pdv ?? (float)$g['total'], 0, ',', '.')) ?>" <?= bulan_tutup($bulan) ? 'disabled' : '' ?> aria-label="Total Pengajuan Dana <?= e($g['perusahaan']) ?>">
-              <?php if ($pdv !== null): ?><div class="sub text-warning-emphasis">disesuaikan · selisih <?= rupiah($pdv - (float)$g['total']) ?></div><?php endif; ?></td>
+            <td class="num-col fw-semibold"><?= rupiah($g['total']) ?></td>
             <td class="small"><?= $aid && isset($akunInfo[$aid]) ? e($akunInfo[$aid]['pos_nama'] . ' › ' . label_akun($akunInfo[$aid])) : '<span class="text-warning">belum dipetakan</span>' ?></td></tr>
         <?php endforeach; ?></tbody>
-        <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td></td><td></td><td class="num-col text-body-secondary"><?= rupiah($totalSigaji) ?></td><td class="num-col"><?= rupiah($totalPD) ?></td><td></td></tr></tfoot>
+        <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td class="num-col"><?= rupiah($totalSigaji) ?></td><td></td></tr></tfoot>
       </table></div>
-      <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code>. THP slip = penerimaan − potongan (pinjaman + IPL rumah dinas + keterlambatan).<br>
-      <i class="bi bi-pencil-square me-1"></i><b>Total Pengajuan Dana</b> otomatis berisi THP slip. Bila di Form Pengajuan Dana SIGAJI angkanya berbeda, ketik angka dari form di kolom itu lalu klik tombol simpan: angka itulah yang dicatat sebagai pengeluaran. Kosongkan untuk kembali ke THP slip.<br><i class="bi bi-file-earmark-code me-1"></i>Rumus: <code><?= e(basename(dirname($_rumusFile)) . '/' . basename($_rumusFile)) ?></code> <?= $_rumusBaru ? '<span class="status ok">versi terbaru</span>' : '<span class="status bad">versi lama</span>' ?></p>
+      <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code>, sama dengan Form Pengajuan Dana SIGAJI.<br><i class="bi bi-file-earmark-code me-1"></i>Rumus: <code><?= e(basename(dirname($_rumusFile)) . '/' . basename($_rumusFile)) ?></code> <?= $_rumusBaru ? '<span class="status ok">versi terbaru</span>' : '<span class="status bad">versi lama</span>' ?></p>
       <?php $dx = gj_diagnosa($bulan); ?>
       <details class="mb-3"><summary class="small fw-semibold">Periksa isi database SIGAJI (untuk mencari selisih dengan Form Pengajuan Dana)</summary>
         <div class="small mt-2">
           <?php if (!empty($dx['galat'])): ?><div class="text-danger">Gagal membaca: <?= e($dx['galat']) ?></div><?php endif; ?>
           <div><b>Jumlah tiap kolom slip gaji per perusahaan</b><?= $dx['kolom_lain'] ? ' · kolom yang belum dihitung SISMENKEU: <code>' . e(implode(', ', $dx['kolom_lain'])) . '</code>' : '' ?></div>
           <?php if ($dx['per_perusahaan']): ?>
-          <div class="table-responsive mt-1"><table class="table table-sm mb-2"><thead><tr><th>Perusahaan</th><?php foreach ($dx['kolom'] as $k): ?><th class="num-col <?= in_array($k, $dx['kolom_lain'], true) ? 'text-danger' : '' ?>"><?= e($k) ?></th><?php endforeach; ?></tr></thead>
-            <tbody><?php foreach ($dx['per_perusahaan'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($dx['kolom'] as $k): ?><td class="num-col"><?= (float)$r[$k] ? number_format((float)$r[$k], 0, ',', '.') : '–' ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
+          <div class="table-responsive mt-1"><table class="table table-sm mb-2"><thead><tr><th>Perusahaan</th><?php foreach ($dx['kolom'] as $k): ?><th class="num-col <?= in_array($k, $dx['kolom_lain'], true) ? 'text-danger' : '' ?>"><?= e($k) ?></th><?php endforeach; ?><?php if (isset($dx['per_perusahaan'][0]['gp_prorata'])): ?><th class="num-col">gaji pokok karyawan prorata (tidak dihitung)</th><?php endif; ?></tr></thead>
+            <tbody><?php foreach ($dx['per_perusahaan'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($dx['kolom'] as $k): ?><td class="num-col"><?= (float)$r[$k] ? number_format((float)$r[$k], 0, ',', '.') : '–' ?></td><?php endforeach; ?><?php if (isset($r['gp_prorata'])): ?><td class="num-col"><?= (float)$r['gp_prorata'] ? number_format((float)$r['gp_prorata'], 0, ',', '.') : '–' ?></td><?php endif; ?></tr><?php endforeach; ?></tbody></table></div>
           <?php endif; ?>
           <div class="mt-2"><b>Tabel lain di SIGAJI</b></div>
           <?php if (!$dx['tabel_terkait']): ?><div class="text-body-secondary">tidak ada</div><?php endif; foreach ($dx['tabel_terkait'] as $t): ?>
