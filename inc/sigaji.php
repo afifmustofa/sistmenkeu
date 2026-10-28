@@ -4,7 +4,7 @@
  * Total gaji per perusahaan (Take Home Pay, sama dengan Pengajuan Dana SIGAJI) ditarik menjadi pengeluaran di akun
  * SISMENKEU sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode/perusahaan; ditarik ulang bila angka berubah.
  */
-const GJ_VERSI = 3;   // penanda versi file ini (dicek di halaman Tarik Gaji)
+const GJ_VERSI = 4;   // penanda versi file ini (dicek di halaman Tarik Gaji)
 // Rumus Take Home Pay disamakan PERSIS dengan SIGAJI (includes/functions.php → hitungTotalSlip) dan halaman Pengajuan Dana SIGAJI.
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];
 const GJ_POTONG = ['pinjaman', 'ipl_rumah_dinas', 'keterlambatan'];
@@ -41,16 +41,39 @@ function gj_map(): array {
     $o = []; foreach (rows("SELECT * FROM gaji_map WHERE departemen = ''") as $r) $o[(int)$r['perusahaan_id']] = $r['akun_id'] ? (int)$r['akun_id'] : null;
     return $o;
 }
+/** Total yang disesuaikan Finance dengan Form Pengajuan Dana SIGAJI: periode_id → total. */
+function gj_koreksi(): array {
+    static $o = null;
+    if ($o === null) { $o = []; try { foreach (rows('SELECT periode_id, total FROM gaji_koreksi') as $r) $o[(int)$r['periode_id']] = (float)$r['total']; } catch (Throwable $e) {} }
+    return $o;
+}
+/** Simpan total Pengajuan Dana per periode; sama dengan THP atau kosong = hapus penyesuaian. */
+function gj_simpan_koreksi(array $isian, array $grup): int {
+    $thp = []; foreach ($grup as $g) $thp[(int)$g['periode_id']] = (float)$g['total'];
+    $n = 0;
+    foreach ($isian as $pid => $v) {
+        $pid = (int)$pid; if (!isset($thp[$pid])) continue;
+        $v = trim((string)$v);
+        $angka = $v === '' ? null : (float)str_replace(',', '.', preg_replace('/[^0-9,]/', '', preg_replace('/,(?=\d{3}\b)/', '', $v)));
+        if ($angka === null || abs($angka - $thp[$pid]) < 0.5) { $n += q('DELETE FROM gaji_koreksi WHERE periode_id = ?', [$pid])->rowCount(); continue; }
+        q('INSERT INTO gaji_koreksi (periode_id, total, thp, user_id, updated_at) VALUES (?,?,?,?,?)
+           ON DUPLICATE KEY UPDATE total = VALUES(total), thp = VALUES(thp), user_id = VALUES(user_id), updated_at = VALUES(updated_at)',
+          [$pid, round($angka, 2), $thp[$pid], $_SESSION['uid'] ?? null, now()]);
+        $n++;
+    }
+    return $n;
+}
 /** Usulan pengeluaran gaji untuk satu bulan, dikelompokkan per periode + akun. */
 function gj_usulan(string $bulan, bool $draft = false): array {
-    $map = gj_map(); $akun = []; foreach (daftar_akun() as $a) $akun[(int)$a['id']] = $a;
+    $map = gj_map(); $kor = gj_koreksi(); $akun = []; foreach (daftar_akun() as $a) $akun[(int)$a['id']] = $a;
     $u = [];
     foreach (gj_ringkas($bulan, $draft) as $g) {
         $aid = $map[(int)$g['perusahaan_id']] ?? null;
         if (!$aid || !isset($akun[$aid]) || !(int)$g['n']) continue;
         $ref = 'gaji:' . $g['periode_id'] . ':' . $aid;
         $u[$ref] = ['ref' => $ref, 'akun_id' => $aid, 'pos_id' => (int)$akun[$aid]['pos_id'], 'akun' => label_akun($akun[$aid]),
-                    'perusahaan' => $g['perusahaan'], 'status' => $g['status'], 'n' => (int)$g['n'], 'total' => (float)$g['total']];
+                    'perusahaan' => $g['perusahaan'], 'status' => $g['status'], 'n' => (int)$g['n'], 'thp' => (float)$g['total'],
+                    'total' => $kor[(int)$g['periode_id']] ?? (float)$g['total'], 'koreksi' => isset($kor[(int)$g['periode_id']])];
     }
     return $u;
 }
@@ -63,7 +86,7 @@ function gj_terapkan(string $bulan, bool $draft = false): array {
     try {
         foreach ($u as $ref => $g) {
             $ur = mb_substr('Gaji Karyawan ' . $g['perusahaan'] . ' bulan ' . bulan_label($bulan), 0, 255);   // sama dengan Pengajuan Dana SIGAJI
-            $ket = mb_substr($g['n'] . ' karyawan · Take Home Pay sesuai Pengajuan Dana SIGAJI' . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
+            $ket = mb_substr($g['n'] . ' karyawan · ' . ($g['koreksi'] ? 'Total sesuai Form Pengajuan Dana SIGAJI (THP slip ' . rupiah($g['thp']) . ')' : 'Take Home Pay sesuai Pengajuan Dana SIGAJI') . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
             $tot = round($g['total'], 2);
             if (isset($ada[$ref])) {
                 $t = $ada[$ref]; unset($ada[$ref]);

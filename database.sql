@@ -259,3 +259,9 @@ INSERT INTO pengaturan (kunci, nilai) VALUES
 ('map_menu_5hari', '2'), ('map_gudang_bulanan', '2'), ('map_beras_bulanan', '2'), ('map_kas_dapur', '2'),
 ('map_laundry_bulanan', '9'), ('map_kas_laundry', '9'),
 ('sinkron_otomatis', '1'), ('siswa_default', '497'), ('skema_versi', '2');
+
+-- Total gaji per periode SIGAJI yang disesuaikan dengan Form Pengajuan Dana (menu Tarik Gaji)
+CREATE TABLE IF NOT EXISTS gaji_koreksi (
+  periode_id INT NOT NULL PRIMARY KEY, total DECIMAL(15,2) NOT NULL, thp DECIMAL(15,2) NULL,
+  user_id INT NULL, updated_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
