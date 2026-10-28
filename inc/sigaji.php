@@ -83,3 +83,34 @@ function gj_terapkan(string $bulan, bool $draft = false): array {
     if (array_sum($n)) log_act('Tarik gaji ' . bulan_label($bulan) . ": {$n['baru']} baru, {$n['ubah']} diperbarui, {$n['hapus']} dihapus", 'gaji');
     return $n;
 }
+
+/**
+ * Pemeriksaan struktur database SIGAJI: kolom angka di slip_gaji yang belum dikenal SISMENKEU (beserta jumlahnya
+ * per perusahaan untuk bulan ini) dan tabel lain yang namanya mengarah ke potongan (kasbon, cicilan, BPJS, dll.).
+ */
+function gj_diagnosa(string $bulan): array {
+    $hasil = ['kolom_lain' => [], 'per_perusahaan' => [], 'tabel' => [], 'tabel_terkait' => []];
+    if (!gj_db()) return $hasil;
+    $kenal = array_merge(GJ_TERIMA, GJ_POTONG, ['id', 'periode_id', 'karyawan_id']);
+    try {
+        foreach (gj_rows('SHOW COLUMNS FROM slip_gaji') as $c) {
+            if (in_array($c['Field'], $kenal, true)) continue;
+            if (preg_match('/int|decimal|float|double|numeric/i', $c['Type'])) $hasil['kolom_lain'][] = $c['Field'];
+        }
+        if ($hasil['kolom_lain']) {
+            [$y, $m] = explode('-', $bulan);
+            $sel = implode(', ', array_map(fn($k) => "COALESCE(SUM(s.`$k`),0) AS `$k`", $hasil['kolom_lain']));
+            $hasil['per_perusahaan'] = gj_rows("SELECT p.nama AS perusahaan, $sel FROM periode_gaji pg JOIN perusahaan p ON p.id = pg.perusahaan_id
+                                                LEFT JOIN slip_gaji s ON s.periode_id = pg.id WHERE pg.tahun = ? AND pg.bulan = ? GROUP BY p.nama ORDER BY p.nama", [(int)$y, (int)$m]);
+        }
+        foreach (gj_rows('SHOW TABLES') as $t) {
+            $nama = (string)reset($t); $hasil['tabel'][] = $nama;
+            if (preg_match('/kasbon|potong|pinjam|cicil|hutang|utang|bpjs|pph|pajak|denda|iuran|tabung|simpan/i', $nama)) {
+                $kol = array_column(gj_rows("SHOW COLUMNS FROM `$nama`"), 'Field');
+                $n = (int)(gj_rows("SELECT COUNT(*) n FROM `$nama`")[0]['n'] ?? 0);
+                $hasil['tabel_terkait'][] = ['nama' => $nama, 'kolom' => $kol, 'baris' => $n];
+            }
+        }
+    } catch (Throwable $e) { $hasil['galat'] = $e->getMessage(); }
+    return $hasil;
+}

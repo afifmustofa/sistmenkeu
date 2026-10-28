@@ -70,6 +70,19 @@ if (!$_rumusBaru): ?>
         <tfoot><tr class="fw-semibold"><td></td><td>Total</td><td></td><td></td><td></td><td class="num-col"><?= rupiah($totalSigaji) ?></td><td></td></tr></tfoot>
       </table></div>
       <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code>. Total = Take Home Pay (sama dengan Pengajuan Dana SIGAJI); potongan = pinjaman + IPL rumah dinas + keterlambatan.<br><i class="bi bi-file-earmark-code me-1"></i>Rumus: <code><?= e(basename(dirname($_rumusFile)) . '/' . basename($_rumusFile)) ?></code> <?= $_rumusBaru ? '<span class="status ok">versi terbaru</span>' : '<span class="status bad">versi lama</span>' ?></p>
+      <?php $dx = gj_diagnosa($bulan); ?>
+      <details class="mb-3" <?= ($dx['kolom_lain'] || $dx['tabel_terkait']) ? 'open' : '' ?>><summary class="small fw-semibold">Periksa struktur database SIGAJI</summary>
+        <div class="small mt-2">
+          <?php if (!empty($dx['galat'])): ?><div class="text-danger">Gagal membaca struktur: <?= e($dx['galat']) ?></div><?php endif; ?>
+          <div><b>Kolom angka lain di tabel slip_gaji</b> (belum dihitung SISMENKEU): <?= $dx['kolom_lain'] ? '<code>' . e(implode(', ', $dx['kolom_lain'])) . '</code>' : '<span class="text-body-secondary">tidak ada</span>' ?></div>
+          <?php if ($dx['per_perusahaan']): ?>
+          <div class="table-responsive mt-1"><table class="table table-sm mb-2"><thead><tr><th>Perusahaan</th><?php foreach ($dx['kolom_lain'] as $k): ?><th class="num-col"><?= e($k) ?></th><?php endforeach; ?></tr></thead>
+            <tbody><?php foreach ($dx['per_perusahaan'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($dx['kolom_lain'] as $k): ?><td class="num-col"><?= (float)$r[$k] ? rupiah($r[$k]) : '–' ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
+          <?php endif; ?>
+          <div class="mt-1"><b>Tabel terkait potongan</b>: <?php if (!$dx['tabel_terkait']): ?><span class="text-body-secondary">tidak ada</span><?php else: foreach ($dx['tabel_terkait'] as $t): ?><div><code><?= e($t['nama']) ?></code> (<?= (int)$t['baris'] ?> baris) · kolom: <?= e(implode(', ', $t['kolom'])) ?></div><?php endforeach; endif; ?></div>
+          <div class="text-body-secondary mt-1">Semua tabel SIGAJI: <?= e(implode(', ', $dx['tabel'])) ?></div>
+        </div>
+      </details>
       <?php if (array_filter($grup, fn($g) => $g['status'] !== 'final')): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-hourglass-split me-1"></i>Periode berstatus <b>draft</b> masih bisa berubah di SIGAJI<?= $draft ? '' : ' dan belum dicatat. Klik "Ikut catat periode draft" bila perlu dicatat sekarang' ?>.</p><?php endif; ?>
 
       <h3 class="h6 mt-3">Akan dicatat di <?= e(APP_NAME) ?></h3>
