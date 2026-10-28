@@ -56,6 +56,7 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'lappos'    => ['laporan_pos.php', 'bi-file-earmark-text', 'Laporan per Pos', $_is('laporan_pos')],
     'tren'      => ['tren.php', 'bi-graph-up', 'Tren & Perbandingan', $_is('tren')],
     'anggaran'  => ['anggaran.php', 'bi-bullseye', 'Anggaran', $_is('anggaran')],
+    'rab'       => ['rab.php', 'bi-clipboard-data', 'RAB & Realisasi', $_is('rab')],
     'aset'      => ['aset.php', 'bi-box2', 'Register Aset', $_is('aset', 'aset_form')],
     'pos'       => ['pos.php', 'bi-diagram-2', 'Pos & Akun Biaya', $_is('pos')],
     'gaji'      => ['gaji.php', 'bi-people', 'Tarik Gaji', $_is('gaji')],
@@ -69,10 +70,10 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
     'logout'    => ['logout.php', 'bi-box-arrow-right', 'Keluar', fn() => false],
   ];
   $_menus = [
-    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
-    'manager'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
-    'pimpinan' => ['Menu Utama' => ['dash', 'rekap', 'lappos', 'tren', 'trx', 'bayar'], 'Aset' => ['aset'], 'Akun' => ['password', 'logout']],
-    'admin'    => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'backup', 'log', 'password', 'logout']],
+    'finance'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran', 'rab'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'manager'  => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran', 'rab'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Akun' => ['password', 'logout']],
+    'pimpinan' => ['Menu Utama' => ['dash', 'rekap', 'lappos', 'tren', 'rab', 'trx', 'bayar'], 'Aset' => ['aset'], 'Akun' => ['password', 'logout']],
+    'admin'    => ['Menu Utama' => ['dash', 'bayar', 'trx', 'input', 'tagihan'], 'Sumber Data' => ['sk', 'gaji', 'impor'], 'Laporan' => ['rekap', 'lappos', 'tren', 'anggaran', 'rab'], 'Aset' => ['aset'], 'Master' => ['pos', 'template'], 'Superadmin' => ['users', 'pengaturan', 'backup', 'log', 'password', 'logout']],
   ][$role] ?? ['Akun' => ['dash', 'logout']];
 
   $_tutup = bulan_tutup($_bulan);
@@ -81,7 +82,7 @@ $page = basename($_SERVER['SCRIPT_NAME'], '.php');
         : ($_tutup ? ['Buku ' . bulan_label($_bulan) . ' ditutup', 'Angka bulan ini sudah final dan terkunci.', 'rekap.php', 'Lihat rekap']
         : (boleh_ubah() ? ['Laporan ' . bulan_label($_bulan), 'Periksa rekap lalu tutup buku bila semua sudah lengkap.', 'rekap.php', 'Rekap bulanan'] : ['Laporan ' . bulan_label($_bulan), 'Ringkasan pengeluaran semua pos.', 'rekap.php', 'Rekap bulanan'])))));
   $_inisial = strtoupper(mb_substr($u['nama'], 0, 1) . (mb_substr(strstr($u['nama'], ' ') ?: '', 1, 1)));
-  $_pakaiBulan = !in_array($page, ['users', 'pengaturan', 'log', 'password', 'pos', 'template', 'aset', 'aset_form', 'transaksi_form', 'tagihan_form', 'backup', 'bayar', 'impor'], true);
+  $_pakaiBulan = !in_array($page, ['users', 'pengaturan', 'log', 'password', 'pos', 'template', 'aset', 'aset_form', 'transaksi_form', 'tagihan_form', 'backup', 'bayar', 'impor', 'rab'], true);
 ?>
 <div class="app" id="app">
   <aside class="side" id="side" aria-label="Menu">

@@ -1,6 +1,7 @@
 <?php
 // Master pos laporan & akun biaya (struktur sheet MASTER). Kegiatan baru (mis. Milad, Raker) ditambah di sini.
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/rab.php';
 $me = require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -26,6 +27,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             log_act('Simpan pos ' . $nama, 'pos', $pid);
             flash('Pos ' . $nama . ' tersimpan.');
+            // RAB (opsional): file Excel rencana anggaran untuk pos ini
+            $fr = $_FILES['rab'] ?? null;
+            if ($fr && $fr['error'] !== UPLOAD_ERR_NO_FILE) {
+                try {
+                    $h = rab_simpan($pid, $fr, (int)$me['id']);
+                    flash('RAB ' . $nama . ': ' . $h['n'] . ' item, total ' . rupiah($h['total']) . '. Periksa daftar itemnya di halaman ini.');
+                    redirect('rab.php?pos=' . $pid);
+                } catch (RuntimeException $e) { flash('Pos tersimpan, tetapi file RAB belum bisa dibaca: ' . $e->getMessage() . ' Unggah ulang lewat menu RAB & Realisasi.', 'warning'); }
+            }
         } elseif ($aksi === 'akun') {
             $aid = (int)($_POST['id'] ?? 0); $pid = (int)($_POST['pos_id'] ?? 0); $nama = trim($_POST['nama'] ?? '');
             if (!val('SELECT id FROM pos WHERE id = ?', [$pid])) throw new RuntimeException('Pilih pos.');
@@ -55,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $posList = daftar_pos();
+$rabBy = []; foreach (rab_ringkasan() as $r) $rabBy[(int)$r['pos_id']] = $r;
 $akunBy = []; foreach (rows('SELECT a.*, (SELECT COUNT(*) FROM transaksi t WHERE t.akun_id = a.id) n FROM akun a ORDER BY urutan, id') as $a) $akunBy[(int)$a['pos_id']][] = $a;
 $ePos = isset($_GET['pos']) ? (row('SELECT * FROM pos WHERE id = ?', [(int)$_GET['pos']]) ?: null) : null;
 $eAkun = isset($_GET['akun']) ? (row('SELECT * FROM akun WHERE id = ?', [(int)$_GET['akun']]) ?: null) : null;
@@ -69,8 +80,8 @@ require __DIR__ . '/inc/header.php';
     <?php foreach ($posList as $p): ?>
     <div class="card mb-3"><div class="card-body">
       <div class="card-title-row">
-        <div><h2 class="d-inline"><?= e($p['nama']) ?></h2> <span class="chip"><?= e($p['kode']) ?></span> <span class="chip"><?= e(JENIS_POS[$p['jenis']] ?? $p['jenis']) ?></span><?= $p['per_siswa'] ? ' <span class="chip">' . e(PER_SISWA[$p['per_siswa']]) . '</span>' : '' ?><?= $p['aktif'] ? '' : ' <span class="status muted">nonaktif</span>' ?></div>
-        <div class="d-flex gap-1"><a class="btn btn-sm btn-light" href="pos.php?pos=<?= $p['id'] ?>#form-pos">Ubah</a><a class="btn btn-sm btn-light" href="pos.php?akun=0&pos_id=<?= $p['id'] ?>#form-akun"><i class="bi bi-plus-lg"></i> Akun</a></div>
+        <div><h2 class="d-inline"><?= e($p['nama']) ?></h2> <span class="chip"><?= e($p['kode']) ?></span> <span class="chip"><?= e(JENIS_POS[$p['jenis']] ?? $p['jenis']) ?></span><?= $p['per_siswa'] ? ' <span class="chip">' . e(PER_SISWA[$p['per_siswa']]) . '</span>' : '' ?><?= $p['aktif'] ? '' : ' <span class="status muted">nonaktif</span>' ?><?php if ($rb = $rabBy[(int)$p['id']] ?? null): ?> <a class="chip" href="rab.php?pos=<?= $p['id'] ?>" title="RAB & realisasi"><i class="bi bi-clipboard-data"></i>RAB <?= rupiah_ringkas($rb['total']) ?> · terpakai <?= persen((float)$rb['total'] ? $rb['realisasi'] / $rb['total'] * 100 : 0, 0) ?></a><?php endif; ?></div>
+        <div class="d-flex gap-1 flex-shrink-0 text-nowrap"><a class="btn btn-sm btn-light" href="pos.php?pos=<?= $p['id'] ?>#form-pos">Ubah</a><a class="btn btn-sm btn-light text-nowrap" href="pos.php?akun=0&pos_id=<?= $p['id'] ?>#form-akun"><i class="bi bi-plus-lg"></i> Akun</a></div>
       </div>
       <table class="table table-sm align-middle mb-0">
         <tbody>
@@ -85,7 +96,7 @@ require __DIR__ . '/inc/header.php';
   <div class="col-lg-5">
     <div class="card mb-3" id="form-pos" style="position:sticky;top:12px"><div class="card-body">
       <div class="card-title-row"><h2><?= $ePos ? 'Ubah pos' : 'Pos baru' ?></h2><?php if ($ePos): ?><a href="pos.php" class="btn btn-sm btn-light">Batal</a><?php endif; ?></div>
-      <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="pos"><input type="hidden" name="id" value="<?= (int)($ePos['id'] ?? 0) ?>">
+      <form method="post" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="aksi" value="pos"><input type="hidden" name="id" value="<?= (int)($ePos['id'] ?? 0) ?>">
         <div class="row g-2">
           <div class="col-4"><label class="form-label">Kode</label><input name="kode" class="form-control" required maxlength="20" value="<?= e($ePos['kode'] ?? '') ?>" placeholder="MILAD26"></div>
           <div class="col-8"><label class="form-label">Nama pos</label><input name="nama" class="form-control" required value="<?= e($ePos['nama'] ?? '') ?>" placeholder="Kegiatan Milad 2026"></div>
@@ -95,6 +106,8 @@ require __DIR__ . '/inc/header.php';
           <div class="col-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" name="aktif" id="pa"<?= ($ePos['aktif'] ?? 1) ? ' checked' : '' ?>><label class="form-check-label" for="pa">Aktif</label></div></div>
           <?php if (!$ePos): ?><div class="col-12"><label class="form-label">Akun pertama (opsional)</label><input name="akun_awal" class="form-control" placeholder="mis. Biaya Kegiatan"></div><?php endif; ?>
           <div class="col-12"><label class="form-label">Catatan</label><input name="catatan" class="form-control" value="<?= e($ePos['catatan'] ?? '') ?>"></div>
+          <div class="col-12"><label class="form-label">File RAB (Excel, opsional)<?= $ePos && isset($rabBy[(int)$ePos['id']]) ? ' — ganti RAB' : '' ?></label><input type="file" name="rab" class="form-control" accept=".xlsx">
+            <div class="form-text">Hanya untuk pos yang punya rencana anggaran, mis. kegiatan atau proyek. Realisasinya dipantau di menu <a href="rab.php">RAB & Realisasi</a>. <a href="rab.php?template=1">Template RAB</a></div></div>
         </div>
         <p class="sub mt-2 mb-2">Pos <b>rutin</b> selalu tampil di rekap. Pos <b>kegiatan</b> hanya tampil di bulan yang ada pengeluarannya.</p>
         <div class="d-flex gap-2"><button class="btn btn-primary">Simpan pos</button>

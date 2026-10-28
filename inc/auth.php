@@ -28,6 +28,7 @@ const AKSES = [
     'lampiran'       => ['finance', 'pimpinan'],
     'gaji'           => ['finance'],
     'impor'          => ['finance'],
+    'rab'            => ['finance', 'pimpinan'],
     // Hanya Superadmin: users, pengaturan, log, backup
 ];
 

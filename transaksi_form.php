@@ -1,6 +1,7 @@
 <?php
 // Catat pengeluaran (banyak baris sekaligus) atau ubah satu transaksi.
 require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/rab.php';
 $me = require_login();
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
@@ -11,6 +12,16 @@ $dariSk = $trx && str_starts_with($trx['sumber'], 'sk_');
 
 $akunAll = []; foreach (daftar_akun() as $a) $akunAll[(int)$a['id']] = $a;
 $posAll = daftar_pos();
+// Item RAB (hanya untuk pos yang punya RAB): id item → pos
+$rabPilih = rab_pilihan();
+$rabItemPos = []; if (rab_aktif()) foreach (rows('SELECT i.id, r.pos_id FROM rab_item i JOIN rab r ON r.id = i.rab_id') as $r) $rabItemPos[(int)$r['id']] = (int)$r['pos_id'];
+$GLOBALS['rabItemPos'] = $rabItemPos;
+$adaPilih = []; foreach ($rabPilih as $its) foreach ($its as $it) $adaPilih[(int)$it['id']] = true;
+$posNama = array_column($posAll, 'nama', 'id');
+if ($trx && $trx['rab_item_id'] && !isset($adaPilih[(int)$trx['rab_item_id']])) {
+    // item dari pos nonaktif tetap bisa ditampilkan saat mengubah
+    if ($it = row('SELECT i.id, i.kelompok, i.uraian, i.jumlah, r.pos_id FROM rab_item i JOIN rab r ON r.id = i.rab_id WHERE i.id = ?', [$trx['rab_item_id']])) $rabPilih[(int)$it['pos_id']][] = $it;
+}
 $kembali = $_POST['kembali'] ?? $_GET['kembali'] ?? 'transaksi.php';
 if (!preg_match('~^[a-z_]+\.php(\?[^"\'<>]*)?$~', $kembali)) $kembali = 'transaksi.php';
 
@@ -30,11 +41,12 @@ function baca_baris(array $src, int $i, array $akunAll, ?int $posId, string $bul
     if ($biaya === null || abs($biaya) < 0.005) throw new RuntimeException($no . 'isi biaya (atau qty dan harga).');
     $tg = $g('tanggal');
     if ($tg !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tg)) throw new RuntimeException($no . 'tanggal tidak valid.');
+    $ri = (int)$g('rab'); $ri = ($ri && ($GLOBALS['rabItemPos'][$ri] ?? null) === (int)$akunAll[$akun]['pos_id']) ? $ri : null;
     return [
         'akun_id' => $akun, 'pos_id' => (int)$akunAll[$akun]['pos_id'], 'subkelompok' => mb_substr($g('sub'), 0, 100) ?: null,
         'tanggal' => $tg ?: null, 'uraian' => mb_substr($uraian, 0, 255), 'qty' => $qty, 'satuan' => mb_substr($g('satuan'), 0, 30) ?: null,
         'harga' => $harga, 'persen' => $persen, 'biaya' => $biaya, 'pic' => mb_substr($g('pic'), 0, 100) ?: null,
-        'vendor' => mb_substr($g('vendor'), 0, 150) ?: null, 'keterangan' => mb_substr($g('ket'), 0, 255) ?: null,
+        'vendor' => mb_substr($g('vendor'), 0, 150) ?: null, 'keterangan' => mb_substr($g('ket'), 0, 255) ?: null, 'rab_item_id' => $ri,
     ];
 }
 
@@ -61,13 +73,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Data SIKENDALI: nominal & tanggal mengikuti SIKENDALI; yang boleh diubah hanya penempatan akun & catatan
                 $akun = (int)($_POST['akun'][0] ?? 0);
                 if (!isset($akunAll[$akun])) throw new RuntimeException('Pilih akun biaya.');
-                q('UPDATE transaksi SET akun_id = ?, pos_id = ?, subkelompok = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
-                  [$akun, (int)$akunAll[$akun]['pos_id'], mb_substr(trim($_POST['sub'][0] ?? ''), 0, 100) ?: null, mb_substr(trim($_POST['ket'][0] ?? ''), 0, 255) ?: null, $me['id'], now(), $id]);
+                $ri = (int)($_POST['rab'][0] ?? 0); $ri = ($ri && ($rabItemPos[$ri] ?? null) === (int)$akunAll[$akun]['pos_id']) ? $ri : null;
+                q('UPDATE transaksi SET akun_id = ?, pos_id = ?, subkelompok = ?, keterangan = ?, rab_item_id = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
+                  [$akun, (int)$akunAll[$akun]['pos_id'], mb_substr(trim($_POST['sub'][0] ?? ''), 0, 100) ?: null, mb_substr(trim($_POST['ket'][0] ?? ''), 0, 255) ?: null, $ri, $me['id'], now(), $id]);
             } else {
                 $b = baca_baris($_POST, 0, $akunAll, null, $bulan);
                 if (!$b) throw new RuntimeException('Isi uraian dan biaya.');
-                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
-                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $me['id'], now(), $id]);
+                q('UPDATE transaksi SET bulan = ?, tanggal = ?, pos_id = ?, akun_id = ?, subkelompok = ?, uraian = ?, qty = ?, satuan = ?, harga = ?, persen = ?, biaya = ?, pic = ?, vendor = ?, keterangan = ?, rab_item_id = ?, diubah_oleh = ?, updated_at = ? WHERE id = ?',
+                  [$bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $b['rab_item_id'], $me['id'], now(), $id]);
             }
             riwayat($id, 'ubah', $trx);
             $nl = simpan_lampiran_field('lampiran', 'transaksi', $id);
@@ -90,9 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $idPertama = null;
         foreach ($baris as $b) {
             $no = nomor_baru('transaksi', 'no_bukti', $prefix);
-            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, sumber, dibuat_oleh, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], 'manual', $me['id'], now()]);
+            q('INSERT INTO transaksi (no_bukti, bulan, tanggal, pos_id, akun_id, subkelompok, uraian, qty, satuan, harga, persen, biaya, pic, vendor, keterangan, rab_item_id, sumber, dibuat_oleh, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$no, $bulan, $b['tanggal'], $b['pos_id'], $b['akun_id'], $b['subkelompok'], $b['uraian'], $b['qty'], $b['satuan'], $b['harga'], $b['persen'], $b['biaya'], $b['pic'], $b['vendor'], $b['keterangan'], $b['rab_item_id'], 'manual', $me['id'], now()]);
             $nid = (int)db()->lastInsertId(); $idPertama ??= $nid;
             riwayat($nid, 'buat', null);
         }
@@ -113,14 +126,14 @@ $rowsForm = [];
 $src = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : null;
 if ($src) {
     foreach (array_keys($src['uraian'] ?? [0 => '']) as $i) {
-        $rowsForm[] = ['akun_id' => (int)($src['akun'][$i] ?? 0), 'subkelompok' => $src['sub'][$i] ?? '', 'tanggal' => $src['tanggal'][$i] ?? '', 'uraian' => $src['uraian'][$i] ?? '', 'qty' => $src['qty'][$i] ?? '', 'satuan' => $src['satuan'][$i] ?? '', 'harga' => $src['harga'][$i] ?? '', 'persen' => $src['persen'][$i] ?? '', 'biaya' => $src['biaya'][$i] ?? '', 'pic' => $src['pic'][$i] ?? '', 'vendor' => $src['vendor'][$i] ?? '', 'keterangan' => $src['ket'][$i] ?? ''];
+        $rowsForm[] = ['akun_id' => (int)($src['akun'][$i] ?? 0), 'subkelompok' => $src['sub'][$i] ?? '', 'tanggal' => $src['tanggal'][$i] ?? '', 'uraian' => $src['uraian'][$i] ?? '', 'qty' => $src['qty'][$i] ?? '', 'satuan' => $src['satuan'][$i] ?? '', 'harga' => $src['harga'][$i] ?? '', 'persen' => $src['persen'][$i] ?? '', 'biaya' => $src['biaya'][$i] ?? '', 'pic' => $src['pic'][$i] ?? '', 'vendor' => $src['vendor'][$i] ?? '', 'keterangan' => $src['ket'][$i] ?? '', 'rab' => (int)($src['rab'][$i] ?? 0)];
     }
 } elseif ($trx) {
-    $rowsForm[] = ['akun_id' => (int)$trx['akun_id'], 'subkelompok' => $trx['subkelompok'], 'tanggal' => $trx['tanggal'], 'uraian' => $trx['uraian'], 'qty' => isi_angka($trx['qty']), 'satuan' => $trx['satuan'], 'harga' => isi_angka($trx['harga']), 'persen' => (float)$trx['persen'] == 100.0 ? '' : isi_angka($trx['persen']), 'biaya' => isi_angka($trx['biaya']), 'pic' => $trx['pic'], 'vendor' => $trx['vendor'], 'keterangan' => $trx['keterangan']];
+    $rowsForm[] = ['akun_id' => (int)$trx['akun_id'], 'subkelompok' => $trx['subkelompok'], 'tanggal' => $trx['tanggal'], 'uraian' => $trx['uraian'], 'qty' => isi_angka($trx['qty']), 'satuan' => $trx['satuan'], 'harga' => isi_angka($trx['harga']), 'persen' => (float)$trx['persen'] == 100.0 ? '' : isi_angka($trx['persen']), 'biaya' => isi_angka($trx['biaya']), 'pic' => $trx['pic'], 'vendor' => $trx['vendor'], 'keterangan' => $trx['keterangan'], 'rab' => (int)$trx['rab_item_id']];
 } else {
     $akunAwal = (int)($_GET['akun'] ?? 0);
     $tglAwal = $bulan === date('Y-m') ? date('Y-m-d') : $bulan . '-01';
-    for ($i = 0; $i < 3; $i++) $rowsForm[] = ['akun_id' => $akunAwal, 'subkelompok' => '', 'tanggal' => $tglAwal, 'uraian' => '', 'qty' => '', 'satuan' => '', 'harga' => '', 'persen' => '', 'biaya' => '', 'pic' => '', 'vendor' => '', 'keterangan' => ''];
+    for ($i = 0; $i < 3; $i++) $rowsForm[] = ['akun_id' => $akunAwal, 'subkelompok' => '', 'tanggal' => $tglAwal, 'uraian' => '', 'qty' => '', 'satuan' => '', 'harga' => '', 'persen' => '', 'biaya' => '', 'pic' => '', 'vendor' => '', 'keterangan' => '', 'rab' => 0];
 }
 
 $dlSub = array_column(rows('SELECT DISTINCT subkelompok FROM transaksi WHERE subkelompok IS NOT NULL ORDER BY subkelompok LIMIT 200'), 'subkelompok');
@@ -164,7 +177,7 @@ require __DIR__ . '/inc/header.php';
   <div class="card mb-3"><div class="card-body">
     <div class="table-responsive">
     <table class="table table-sm align-middle form-grid-rows form-baris" id="tbl-baris">
-      <thead><tr><th style="width:230px">Akun biaya</th><th style="width:140px">Sub-kelompok</th><th style="width:130px">Tanggal</th><th style="min-width:260px">Uraian</th><th style="width:70px">Qty</th><th style="width:80px">Satuan</th><th style="width:115px">Harga</th><th style="width:58px">%</th><th style="width:125px">Biaya</th><th style="width:110px">Oleh</th><th style="width:140px">Vendor / Toko</th><th style="width:130px">Keterangan</th><?php if (!$trx): ?><th></th><?php endif; ?></tr></thead>
+      <thead><tr><th style="width:230px">Akun biaya</th><th style="width:140px">Sub-kelompok</th><th style="width:130px">Tanggal</th><th style="min-width:260px">Uraian</th><th style="width:70px">Qty</th><th style="width:80px">Satuan</th><th style="width:115px">Harga</th><th style="width:58px">%</th><th style="width:125px">Biaya</th><th style="width:110px">Oleh</th><th style="width:140px">Vendor / Toko</th><th style="width:130px">Keterangan</th><?php if ($rabPilih): ?><th style="width:200px">Item RAB</th><?php endif; ?><?php if (!$trx): ?><th></th><?php endif; ?></tr></thead>
       <tbody>
       <?php foreach ($rowsForm as $r): $ro = $dariSk ? 'readonly' : ''; ?>
         <tr>
@@ -180,6 +193,9 @@ require __DIR__ . '/inc/header.php';
           <td data-label="Oleh"><input name="pic[]" class="form-control f-pic" list="dl-pic" value="<?= e($r['pic']) ?>" <?= $ro ?>></td>
           <td data-label="Vendor / Toko"><input name="vendor[]" class="form-control" list="dl-vendor" value="<?= e($r['vendor']) ?>" <?= $ro ?>></td>
           <td data-label="Keterangan"><input name="ket[]" class="form-control" value="<?= e($r['keterangan']) ?>"></td>
+          <?php if ($rabPilih): ?><td data-label="Item RAB"><select name="rab[]" class="form-select f-rab"><option value="0">— tidak terkait RAB —</option>
+            <?php foreach ($rabPilih as $rp => $its): ?><optgroup label="RAB <?= e($posNama[$rp] ?? '') ?>" data-pos="<?= $rp ?>"><?php foreach ($its as $it): ?><option value="<?= (int)$it['id'] ?>" data-pos="<?= $rp ?>"<?= (int)$r['rab'] === (int)$it['id'] ? ' selected' : '' ?>><?= e(rab_label($it)) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
+          </select></td><?php endif; ?>
           <?php if (!$trx): ?><td class="td-aksi"><button type="button" class="btn btn-sm btn-light del-row" aria-label="Hapus baris"><i class="bi bi-x-lg"></i></button></td><?php endif; ?>
         </tr>
       <?php endforeach; ?>
@@ -208,6 +224,28 @@ require __DIR__ . '/inc/header.php';
   <?php endif; ?>
 </form>
 
+<?php if ($rabPilih): ?>
+<script>
+// Item RAB: hanya tampilkan item milik pos dari akun yang dipilih pada baris yang sama
+(function () {
+  function saring(tr) {
+    const a = tr.querySelector('select.f-akun'), s = tr.querySelector('select.f-rab'); if (!a || !s) return;
+    const pos = a.selectedOptions[0] ? a.selectedOptions[0].dataset.pos : '';
+    let ada = false;
+    s.querySelectorAll('optgroup').forEach(g => { const ok = g.dataset.pos === pos; g.hidden = !ok; g.querySelectorAll('option').forEach(o => { o.disabled = !ok; }); if (ok) ada = true; });
+    if (s.selectedOptions[0] && s.selectedOptions[0].disabled) s.value = '0';
+    s.classList.toggle('text-body-secondary', !ada); s.title = ada ? '' : 'Pos ini tidak punya RAB';
+  }
+  const tb = document.querySelector('#tbl-baris tbody');
+  if (!tb) return;
+  const semua = () => tb.querySelectorAll('tr').forEach(saring);
+  tb.addEventListener('change', ev => { if (ev.target.matches('select.f-akun')) saring(ev.target.closest('tr')); });
+  new MutationObserver(semua).observe(tb, { childList: true });
+  document.querySelector('[data-pos-filter]')?.addEventListener('change', () => setTimeout(semua, 0));
+  semua();
+})();
+</script>
+<?php endif; ?>
 <datalist id="dl-sub"><?php foreach ($dlSub as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>
 <datalist id="dl-vendor"><?php foreach ($dlVendor as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>
 <datalist id="dl-pic"><?php foreach ($dlPic as $v): ?><option value="<?= e($v) ?>"><?php endforeach; ?></datalist>

@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 7;
+const SKEMA_VERSI = 8;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -110,6 +110,22 @@ const SKEMA_LANGKAH = [
                periode_id INT NOT NULL PRIMARY KEY, total DECIMAL(15,2) NOT NULL, thp DECIMAL(15,2) NULL,
                user_id INT NULL, updated_at DATETIME NOT NULL
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+    ],
+    8 => [   // RAB (rencana anggaran biaya) per pos dari file Excel + realisasi per item
+        'tabel' => [
+            "CREATE TABLE IF NOT EXISTS rab (
+               id INT AUTO_INCREMENT PRIMARY KEY, pos_id INT NOT NULL UNIQUE, nama_file VARCHAR(200) NULL, file_path VARCHAR(255) NULL,
+               total DECIMAL(15,2) NOT NULL DEFAULT 0, catatan VARCHAR(255) NULL, dibuat_oleh INT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS rab_item (
+               id INT AUTO_INCREMENT PRIMARY KEY, rab_id INT NOT NULL, urutan INT NOT NULL DEFAULT 0, kelompok VARCHAR(150) NULL,
+               uraian VARCHAR(255) NOT NULL, qty DECIMAL(15,2) NULL, satuan VARCHAR(30) NULL, harga DECIMAL(15,2) NULL, jumlah DECIMAL(15,2) NOT NULL DEFAULT 0,
+               INDEX idx_rab (rab_id)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        ],
+        'kolom' => [
+            ['transaksi', 'rab_item_id', 'INT NULL'],
         ],
     ],
 ];

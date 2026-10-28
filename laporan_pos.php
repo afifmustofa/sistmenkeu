@@ -27,6 +27,7 @@ require __DIR__ . '/inc/header.php';
 <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3 no-print">
   <div><h1><?= e($pos['nama']) ?></h1><p>Laporan pengeluaran <?= bulan_label($bulan) ?> · <b class="text-body"><?= rupiah($total) ?></b> <?= trend_badge($total, $prev) ?></p></div>
   <div class="d-flex gap-2 flex-wrap">
+    <?php if (val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'rab'") && val('SELECT id FROM rab WHERE pos_id = ?', [$posId])): ?><a href="rab.php?pos=<?= $posId ?>" class="btn btn-light"><i class="bi bi-clipboard-data me-1"></i>RAB & realisasi</a><?php endif; ?>
     <a href="<?= e(url_ganti(['export' => 'xlsx'])) ?>" class="btn btn-light"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
     <button type="button" class="btn btn-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Cetak</button>
     <?php if (boleh_ubah() && !$tutup): ?><a href="transaksi_form.php?pos=<?= $posId ?>&bulan=<?= $bulan ?>&kembali=<?= urlencode('laporan_pos.php?pos=' . $posId) ?>" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Catat</a><?php endif; ?>
