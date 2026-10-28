@@ -108,31 +108,42 @@ function gj_terapkan(string $bulan, bool $draft = false): array {
 }
 
 /**
- * Pemeriksaan struktur database SIGAJI: kolom angka di slip_gaji yang belum dikenal SISMENKEU (beserta jumlahnya
- * per perusahaan untuk bulan ini) dan tabel lain yang namanya mengarah ke potongan (kasbon, cicilan, BPJS, dll.).
+ * Pemeriksaan database SIGAJI untuk mencari asal selisih dengan Form Pengajuan Dana:
+ * - jumlah SETIAP kolom angka slip_gaji per perusahaan (bulan ini),
+ * - tabel lain yang terkait potongan (kasbon, cicilan, dll.) beserta jumlah nominalnya per perusahaan bila bisa dihubungkan.
  */
 function gj_diagnosa(string $bulan): array {
-    $hasil = ['kolom_lain' => [], 'per_perusahaan' => [], 'tabel' => [], 'tabel_terkait' => []];
+    $hasil = ['kolom' => [], 'kolom_lain' => [], 'per_perusahaan' => [], 'tabel' => [], 'tabel_terkait' => []];
     if (!gj_db()) return $hasil;
-    $kenal = array_merge(GJ_TERIMA, GJ_POTONG, ['id', 'periode_id', 'karyawan_id']);
+    $kenal = array_merge(GJ_TERIMA, GJ_POTONG);
+    [$y, $m] = explode('-', $bulan); $y = (int)$y; $m = (int)$m;
     try {
         foreach (gj_rows('SHOW COLUMNS FROM slip_gaji') as $c) {
-            if (in_array($c['Field'], $kenal, true)) continue;
-            if (preg_match('/int|decimal|float|double|numeric/i', $c['Type'])) $hasil['kolom_lain'][] = $c['Field'];
+            if (preg_match('/(^|_)id$/', $c['Field']) || !preg_match('/int|decimal|float|double|numeric/i', $c['Type'])) continue;
+            $hasil['kolom'][] = $c['Field'];
+            if (!in_array($c['Field'], $kenal, true)) $hasil['kolom_lain'][] = $c['Field'];
         }
-        if ($hasil['kolom_lain']) {
-            [$y, $m] = explode('-', $bulan);
-            $sel = implode(', ', array_map(fn($k) => "COALESCE(SUM(s.`$k`),0) AS `$k`", $hasil['kolom_lain']));
+        if ($hasil['kolom']) {
+            $sel = implode(', ', array_map(fn($k) => "COALESCE(SUM(s.`$k`),0) AS `$k`", $hasil['kolom']));
             $hasil['per_perusahaan'] = gj_rows("SELECT p.nama AS perusahaan, $sel FROM periode_gaji pg JOIN perusahaan p ON p.id = pg.perusahaan_id
-                                                LEFT JOIN slip_gaji s ON s.periode_id = pg.id WHERE pg.tahun = ? AND pg.bulan = ? GROUP BY p.nama ORDER BY p.nama", [(int)$y, (int)$m]);
+                                                LEFT JOIN slip_gaji s ON s.periode_id = pg.id WHERE pg.tahun = ? AND pg.bulan = ? GROUP BY p.nama ORDER BY p.nama", [$y, $m]);
         }
         foreach (gj_rows('SHOW TABLES') as $t) {
             $nama = (string)reset($t); $hasil['tabel'][] = $nama;
-            if (preg_match('/kasbon|potong|pinjam|cicil|hutang|utang|bpjs|pph|pajak|denda|iuran|tabung|simpan/i', $nama)) {
-                $kol = array_column(gj_rows("SHOW COLUMNS FROM `$nama`"), 'Field');
-                $n = (int)(gj_rows("SELECT COUNT(*) n FROM `$nama`")[0]['n'] ?? 0);
-                $hasil['tabel_terkait'][] = ['nama' => $nama, 'kolom' => $kol, 'baris' => $n];
+            if (in_array($nama, ['slip_gaji', 'periode_gaji', 'perusahaan', 'karyawan', 'users', 'pengaturan'], true)) continue;
+            $kolInfo = gj_rows("SHOW COLUMNS FROM `$nama`"); $kol = array_column($kolInfo, 'Field');
+            $angka = array_values(array_filter(array_map(fn($c) => (!preg_match('/(^|_)id$|bulan|tahun/i', $c['Field']) && preg_match('/int|decimal|float|double|numeric/i', $c['Type'])) ? $c['Field'] : null, $kolInfo)));
+            $n = (int)(gj_rows("SELECT COUNT(*) n FROM `$nama`")[0]['n'] ?? 0);
+            $info = ['nama' => $nama, 'kolom' => $kol, 'baris' => $n, 'jumlah' => []];
+            if ($angka && $n) {
+                $sel = implode(', ', array_map(fn($k) => "COALESCE(SUM(x.`$k`),0) AS `$k`", $angka));
+                $q = null;
+                if (in_array('periode_id', $kol, true)) $q = "SELECT p.nama AS perusahaan, $sel FROM `$nama` x JOIN periode_gaji pg ON pg.id = x.periode_id JOIN perusahaan p ON p.id = pg.perusahaan_id WHERE pg.tahun = $y AND pg.bulan = $m GROUP BY p.nama";
+                elseif (in_array('karyawan_id', $kol, true)) $q = "SELECT p.nama AS perusahaan, $sel FROM `$nama` x JOIN karyawan k ON k.id = x.karyawan_id JOIN perusahaan p ON p.id = k.perusahaan_id GROUP BY p.nama";
+                elseif (in_array('slip_id', $kol, true)) $q = "SELECT p.nama AS perusahaan, $sel FROM `$nama` x JOIN slip_gaji s ON s.id = x.slip_id JOIN periode_gaji pg ON pg.id = s.periode_id JOIN perusahaan p ON p.id = pg.perusahaan_id WHERE pg.tahun = $y AND pg.bulan = $m GROUP BY p.nama";
+                if ($q) { try { $info['jumlah'] = gj_rows($q); $info['angka'] = $angka; } catch (Throwable $e) { $info['galat'] = $e->getMessage(); } }
             }
+            $hasil['tabel_terkait'][] = $info;
         }
     } catch (Throwable $e) { $hasil['galat'] = $e->getMessage(); }
     return $hasil;

@@ -80,16 +80,20 @@ if (!$_rumusBaru): ?>
       <p class="small text-body-secondary mb-2"><i class="bi bi-database me-1"></i>Dibaca dari database SIGAJI <code><?= e(GJ_DB_NAME) ?></code>. THP slip = penerimaan − potongan (pinjaman + IPL rumah dinas + keterlambatan).<br>
       <i class="bi bi-pencil-square me-1"></i><b>Total Pengajuan Dana</b> otomatis berisi THP slip. Bila di Form Pengajuan Dana SIGAJI angkanya berbeda, ketik angka dari form di kolom itu lalu klik tombol simpan: angka itulah yang dicatat sebagai pengeluaran. Kosongkan untuk kembali ke THP slip.<br><i class="bi bi-file-earmark-code me-1"></i>Rumus: <code><?= e(basename(dirname($_rumusFile)) . '/' . basename($_rumusFile)) ?></code> <?= $_rumusBaru ? '<span class="status ok">versi terbaru</span>' : '<span class="status bad">versi lama</span>' ?></p>
       <?php $dx = gj_diagnosa($bulan); ?>
-      <details class="mb-3" <?= ($dx['kolom_lain'] || $dx['tabel_terkait']) ? 'open' : '' ?>><summary class="small fw-semibold">Periksa struktur database SIGAJI</summary>
+      <details class="mb-3"><summary class="small fw-semibold">Periksa isi database SIGAJI (untuk mencari selisih dengan Form Pengajuan Dana)</summary>
         <div class="small mt-2">
-          <?php if (!empty($dx['galat'])): ?><div class="text-danger">Gagal membaca struktur: <?= e($dx['galat']) ?></div><?php endif; ?>
-          <div><b>Kolom angka lain di tabel slip_gaji</b> (belum dihitung SISMENKEU): <?= $dx['kolom_lain'] ? '<code>' . e(implode(', ', $dx['kolom_lain'])) . '</code>' : '<span class="text-body-secondary">tidak ada</span>' ?></div>
+          <?php if (!empty($dx['galat'])): ?><div class="text-danger">Gagal membaca: <?= e($dx['galat']) ?></div><?php endif; ?>
+          <div><b>Jumlah tiap kolom slip gaji per perusahaan</b><?= $dx['kolom_lain'] ? ' · kolom yang belum dihitung SISMENKEU: <code>' . e(implode(', ', $dx['kolom_lain'])) . '</code>' : '' ?></div>
           <?php if ($dx['per_perusahaan']): ?>
-          <div class="table-responsive mt-1"><table class="table table-sm mb-2"><thead><tr><th>Perusahaan</th><?php foreach ($dx['kolom_lain'] as $k): ?><th class="num-col"><?= e($k) ?></th><?php endforeach; ?></tr></thead>
-            <tbody><?php foreach ($dx['per_perusahaan'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($dx['kolom_lain'] as $k): ?><td class="num-col"><?= (float)$r[$k] ? rupiah($r[$k]) : '–' ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
+          <div class="table-responsive mt-1"><table class="table table-sm mb-2"><thead><tr><th>Perusahaan</th><?php foreach ($dx['kolom'] as $k): ?><th class="num-col <?= in_array($k, $dx['kolom_lain'], true) ? 'text-danger' : '' ?>"><?= e($k) ?></th><?php endforeach; ?></tr></thead>
+            <tbody><?php foreach ($dx['per_perusahaan'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($dx['kolom'] as $k): ?><td class="num-col"><?= (float)$r[$k] ? number_format((float)$r[$k], 0, ',', '.') : '–' ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
           <?php endif; ?>
-          <div class="mt-1"><b>Tabel terkait potongan</b>: <?php if (!$dx['tabel_terkait']): ?><span class="text-body-secondary">tidak ada</span><?php else: foreach ($dx['tabel_terkait'] as $t): ?><div><code><?= e($t['nama']) ?></code> (<?= (int)$t['baris'] ?> baris) · kolom: <?= e(implode(', ', $t['kolom'])) ?></div><?php endforeach; endif; ?></div>
-          <div class="text-body-secondary mt-1">Semua tabel SIGAJI: <?= e(implode(', ', $dx['tabel'])) ?></div>
+          <div class="mt-2"><b>Tabel lain di SIGAJI</b></div>
+          <?php if (!$dx['tabel_terkait']): ?><div class="text-body-secondary">tidak ada</div><?php endif; foreach ($dx['tabel_terkait'] as $t): ?>
+            <div class="mt-1"><code><?= e($t['nama']) ?></code> (<?= (int)$t['baris'] ?> baris) · kolom: <?= e(implode(', ', $t['kolom'])) ?><?= !empty($t['galat']) ? ' · <span class="text-danger">' . e($t['galat']) . '</span>' : '' ?></div>
+            <?php if (!empty($t['jumlah'])): ?><table class="table table-sm mb-1"><thead><tr><th>Perusahaan</th><?php foreach ($t['angka'] as $k): ?><th class="num-col"><?= e($k) ?></th><?php endforeach; ?></tr></thead>
+              <tbody><?php foreach ($t['jumlah'] as $r): ?><tr><td><?= e($r['perusahaan']) ?></td><?php foreach ($t['angka'] as $k): ?><td class="num-col"><?= number_format((float)$r[$k], 0, ',', '.') ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><?php endif; ?>
+          <?php endforeach; ?>
         </div>
       </details>
       <?php if (array_filter($grup, fn($g) => $g['status'] !== 'final')): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-hourglass-split me-1"></i>Periode berstatus <b>draft</b> masih bisa berubah di SIGAJI<?= $draft ? '' : ' dan belum dicatat. Klik "Ikut catat periode draft" bila perlu dicatat sekarang' ?>.</p><?php endif; ?>
