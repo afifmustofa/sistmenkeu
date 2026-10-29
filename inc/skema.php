@@ -3,7 +3,7 @@
 // Setiap update yang menambah kolom/tabel dicatat di SKEMA_LANGKAH; saat aplikasi dibuka, langkah yang
 // belum dijalankan diterapkan sendiri. Versi tersimpan di pengaturan (kunci 'skema_versi').
 
-const SKEMA_VERSI = 8;
+const SKEMA_VERSI = 9;
 const SKEMA_LANGKAH = [
     2 => [   // Antrean pembayaran: pengajuan SIKENDALI dibayar Finance + bukti bayar
         'kolom' => [
@@ -126,6 +126,14 @@ const SKEMA_LANGKAH = [
         ],
         'kolom' => [
             ['transaksi', 'rab_item_id', 'INT NULL'],
+        ],
+    ],
+    9 => [   // Tarik Gaji dirinci per departemen: catatan departemen tiap karyawan saat periode final ditarik
+        'tabel' => [
+            "CREATE TABLE IF NOT EXISTS gaji_dept_kunci (
+               periode_id INT NOT NULL, karyawan_id INT NOT NULL, departemen VARCHAR(100) NOT NULL DEFAULT '',
+               created_at DATETIME NULL, PRIMARY KEY (periode_id, karyawan_id)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         ],
     ],
 ];

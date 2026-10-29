@@ -3,8 +3,10 @@
  * Sambungan ke Sistem Slip Gaji (baca-saja).
  * Total gaji per perusahaan (Take Home Pay, sama dengan Pengajuan Dana SIGAJI) ditarik menjadi pengeluaran di akun
  * SISMENKEU sesuai pemetaan (menu Tarik Gaji). Satu pengeluaran per periode/perusahaan; ditarik ulang bila angka berubah.
+ * Perusahaan yang dirinci per departemen (mis. Pegawai Lapangan) dipecah menjadi satu pengeluaran per akun sesuai
+ * departemen karyawan di SIGAJI; jumlah semua pecahannya tetap sama dengan total Pengajuan Dana perusahaan itu.
  */
-const GJ_VERSI = 7;   // penanda versi file ini (dicek di halaman Tarik Gaji)
+const GJ_VERSI = 8;   // penanda versi file ini (dicek di halaman Tarik Gaji)
 // Rumus Take Home Pay disamakan PERSIS dengan SIGAJI (includes/functions.php → hitungTotalSlip) dan halaman Pengajuan Dana SIGAJI.
 const GJ_TERIMA = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran', 'prorata', 'klaim_kesehatan', 'lembur', 'thr'];
 const GJ_POTONG = ['pinjaman', 'ipl_rumah_dinas', 'keterlambatan'];
@@ -19,17 +21,27 @@ function gj_kolom(): array {
  * satu baris per periode (perusahaan), total = jumlah Take Home Pay semua slip di periode itu.
  * Hasil: [ ['periode_id','perusahaan_id','perusahaan','status','n','total'] ]
  */
-function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
-    if (!gj_db()) return [];
+/**
+ * Potongan SQL rumus Take Home Pay satu slip (alias tabel slip_gaji = s): [penerimaan, potongan].
+ * null bila tabel slip_gaji tidak terbaca.
+ */
+function gj_rumus(): ?array {
     $kol = gj_kolom();
     $plus = array_values(array_intersect(GJ_TERIMA, $kol)); $minus = array_values(array_intersect(GJ_POTONG, $kol));
-    if (!$plus) return [];
+    if (!$plus) return null;
     // Karyawan yang gajinya diprorata (masuk/keluar di tengah bulan) dibayar sebesar prorata menggantikan gaji tetap
     // (gaji pokok + tunjangan jabatan + tunjangan kehadiran), sama dengan Form Pengajuan Dana SIGAJI.
     $prorata = in_array('prorata', $plus, true);
     $tetap = ['gaji_pokok', 'tunj_jabatan', 'tunj_kehadiran'];
     $terima = '(' . implode(' + ', array_map(fn($k) => ($prorata && in_array($k, $tetap, true)) ? "(CASE WHEN COALESCE(s.`prorata`,0) > 0 THEN 0 ELSE COALESCE(s.`$k`,0) END)" : "COALESCE(s.`$k`,0)", $plus)) . ')';
     $potong = $minus ? '(' . implode(' + ', array_map(fn($k) => "COALESCE(s.`$k`,0)", $minus)) . ')' : '0';
+    return [$terima, $potong];
+}
+function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
+    if (!gj_db()) return [];
+    $r = gj_rumus();
+    if (!$r) return [];
+    [$terima, $potong] = $r;
     $exp = "($terima - $potong)";
     [$y, $m] = explode('-', $bulan);
     return gj_rows("SELECT pg.id AS periode_id, pg.perusahaan_id, p.nama AS perusahaan, pg.status,
@@ -40,11 +52,120 @@ function gj_ringkas(string $bulan, bool $termasukDraft = false): array {
                     GROUP BY pg.id, pg.perusahaan_id, p.nama, pg.status
                     ORDER BY p.nama", [(int)$y, (int)$m]);
 }
-/** Pemetaan perusahaan SIGAJI → akun SISMENKEU. */
-function gj_map(): array {
+/** Pemetaan perusahaan SIGAJI → akun SISMENKEU (akun utama perusahaan). */
+function gj_map(bool $segarkan = false): array {
+    static $o = null;
+    if ($o !== null && !$segarkan) return $o;
     $o = []; foreach (rows("SELECT * FROM gaji_map WHERE departemen = ''") as $r) $o[(int)$r['perusahaan_id']] = $r['akun_id'] ? (int)$r['akun_id'] : null;
     return $o;
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Rincian per departemen
+ * Departemen diambil dari kolom `departemen` data karyawan di SIGAJI. Nama departemen dicocokkan tanpa membedakan
+ * huruf besar/kecil dan spasi berlebih ("Satpam", "satpam ", "SATPAM" = satu departemen).
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/** Rapikan nama departemen (spasi berlebih dibuang). */
+function gj_dept_nama(?string $d): string { return trim(preg_replace('/\s+/u', ' ', (string)$d)); }
+/** Pilih tulisan departemen yang paling sering dipakai; bila sama banyak, utamakan yang berhuruf kapital. */
+function gj_pilih_nama(array $varian): string {
+    uksort($varian, fn($a, $b) => ($varian[$b] <=> $varian[$a]) ?: (preg_match('/^\p{Lu}/u', $b) <=> preg_match('/^\p{Lu}/u', $a)) ?: strcmp($a, $b));
+    return (string)array_key_first($varian);
+}
+/** Kunci pencocokan departemen (huruf kecil). '' = karyawan tanpa departemen. */
+function gj_dept_kunci(?string $d): string { return mb_strtolower(gj_dept_nama($d)); }
+
+/** Pemetaan departemen → akun: [perusahaan_id => [kunci => ['nama' => ..., 'akun' => akun_id]]]. */
+function gj_map_dept(bool $segarkan = false): array {
+    static $o = null;
+    if ($o !== null && !$segarkan) return $o;
+    $o = [];
+    foreach (rows("SELECT * FROM gaji_map WHERE departemen <> '' AND akun_id IS NOT NULL") as $r) {
+        $o[(int)$r['perusahaan_id']][gj_dept_kunci($r['departemen'])] = ['nama' => gj_dept_nama($r['departemen']), 'akun' => (int)$r['akun_id']];
+    }
+    return $o;
+}
+
+/**
+ * THP per departemen untuk semua periode di satu bulan.
+ * Hasil: [periode_id => [kunci_departemen => ['nama', 'n', 'total']]], diurutkan per nama departemen.
+ * Untuk periode final yang sudah pernah ditarik, departemen tiap karyawan memakai catatan saat ditarik
+ * (tabel gaji_dept_kunci), supaya pindah departemen sesudahnya tidak mengubah pembukuan bulan yang sudah lewat.
+ */
+function gj_rincian(string $bulan, bool $segarkan = false): array {
+    static $cache = [];
+    if (!$segarkan && isset($cache[$bulan])) return $cache[$bulan];
+    $o = [];
+    $r = gj_db() ? gj_rumus() : null;
+    if ($r) {
+        [$terima, $potong] = $r;
+        [$y, $m] = explode('-', $bulan);
+        try {
+            $slip = gj_rows("SELECT s.periode_id, s.karyawan_id, k.departemen, ($terima - $potong) AS thp
+                             FROM periode_gaji pg JOIN slip_gaji s ON s.periode_id = pg.id
+                             LEFT JOIN karyawan k ON k.id = s.karyawan_id
+                             WHERE pg.tahun = ? AND pg.bulan = ?", [(int)$y, (int)$m]);
+        } catch (Throwable $e) { error_log('[SISMENKEU] Rincian departemen SIGAJI: ' . $e->getMessage()); $slip = []; }
+        $kunci = [];
+        if ($slip) {
+            $ids = array_values(array_unique(array_map(fn($x) => (int)$x['periode_id'], $slip)));
+            foreach (rows('SELECT * FROM gaji_dept_kunci WHERE periode_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $k)
+                $kunci[(int)$k['periode_id'] . ':' . (int)$k['karyawan_id']] = $k['departemen'];
+        }
+        // Nama tampilan tiap departemen: nama yang dipetakan Finance, atau tulisan yang paling sering dipakai di SIGAJI.
+        $varian = [];
+        foreach ($slip as $x) {
+            $dNama = gj_dept_nama($kunci[(int)$x['periode_id'] . ':' . (int)$x['karyawan_id']] ?? $x['departemen']);
+            $dKey = mb_strtolower($dNama);
+            $varian[$dKey][$dNama] = ($varian[$dKey][$dNama] ?? 0) + 1;
+            $g = &$o[(int)$x['periode_id']][$dKey];
+            if ($g === null) $g = ['nama' => $dNama, 'n' => 0, 'total' => 0.0];
+            $g['n']++; $g['total'] += (float)$x['thp'];
+            unset($g);
+        }
+        $namaPeta = []; foreach (gj_map_dept() as $ds) foreach ($ds as $k => $d) $namaPeta[$k] = $d['nama'];
+        foreach ($o as &$per) foreach ($per as $k => &$d) { $d['nama'] = $namaPeta[$k] ?? gj_pilih_nama($varian[$k]); } unset($per, $d);
+        foreach ($o as &$per) uksort($per, fn($a, $b) => ($a === '') <=> ($b === '') ?: strnatcasecmp($a, $b)); unset($per);
+    }
+    return $cache[$bulan] = $o;
+}
+
+/** Daftar departemen karyawan aktif per perusahaan di SIGAJI: [perusahaan_id => [kunci => nama]]. */
+function gj_daftar_departemen(): array {
+    $o = [];
+    try {
+        $varian = [];
+        foreach (gj_rows("SELECT perusahaan_id, departemen FROM karyawan WHERE status = 'aktif' AND TRIM(COALESCE(departemen,'')) <> ''") as $r) {
+            $nama = gj_dept_nama($r['departemen']); $pid = (int)$r['perusahaan_id']; $k = mb_strtolower($nama);
+            $varian[$pid][$k][$nama] = ($varian[$pid][$k][$nama] ?? 0) + 1;
+        }
+        $peta = gj_map_dept();
+        foreach ($varian as $pid => $ds) foreach ($ds as $k => $v) { $o[$pid][$k] = $peta[$pid][$k]['nama'] ?? gj_pilih_nama($v); }
+    } catch (Throwable $e) { error_log('[SISMENKEU] Daftar departemen SIGAJI: ' . $e->getMessage()); }
+    foreach ($o as &$d) uksort($d, 'strnatcasecmp'); unset($d);
+    return $o;
+}
+
+/** Perusahaan yang dirinci per departemen = punya minimal satu departemen yang dipetakan ke akun. */
+function gj_dirinci(int $perusahaanId): bool { return !empty(gj_map_dept()[$perusahaanId]); }
+
+/**
+ * Akun tujuan tiap departemen di satu periode, beserta yang belum punya akun.
+ * Hasil: [['kunci', 'nama', 'n', 'total', 'akun_id' (null = tidak dicatat), 'asal' => 'departemen'|'perusahaan'|null]]
+ */
+function gj_rincian_periode(array $g, string $bulan): array {
+    $pid = (int)$g['perusahaan_id'];
+    $mapD = gj_map_dept()[$pid] ?? []; $utama = gj_map()[$pid] ?? null;
+    $o = [];
+    foreach (gj_rincian($bulan)[(int)$g['periode_id']] ?? [] as $k => $d) {
+        $aid = $mapD[$k]['akun'] ?? null; $asal = $aid ? 'departemen' : null;
+        if (!$aid && $utama) { $aid = $utama; $asal = 'perusahaan'; }
+        $o[] = ['kunci' => $k, 'nama' => $d['nama'], 'n' => $d['n'], 'total' => $d['total'], 'akun_id' => $aid, 'asal' => $asal];
+    }
+    return $o;
+}
+
 /** Usulan pengeluaran gaji untuk satu bulan, dikelompokkan per periode + akun. */
 function gj_usulan(string $bulan, bool $draft = false): array {
     $map = gj_map(); $akun = []; foreach (daftar_akun() as $a) $akun[(int)$a['id']] = $a;
@@ -52,26 +173,66 @@ function gj_usulan(string $bulan, bool $draft = false): array {
     $sudah = []; foreach (rows("SELECT sumber_ref FROM transaksi WHERE sumber = 'gaji' AND bulan = ?", [$bulan]) as $r) $sudah[$r['sumber_ref']] = true;
     $u = [];
     foreach (gj_ringkas($bulan, true) as $g) {
-        $aid = $map[(int)$g['perusahaan_id']] ?? null;
-        if (!$aid || !isset($akun[$aid]) || !(int)$g['n']) continue;
-        $ref = 'gaji:' . $g['periode_id'] . ':' . $aid;
-        if (!$draft && $g['status'] !== 'final' && !isset($sudah[$ref])) continue;
-        $u[$ref] = ['ref' => $ref, 'akun_id' => $aid, 'pos_id' => (int)$akun[$aid]['pos_id'], 'akun' => label_akun($akun[$aid]),
-                    'perusahaan' => $g['perusahaan'], 'status' => $g['status'], 'n' => (int)$g['n'], 'thp' => (float)$g['total'],
-                    'total' => (float)$g['total']];
+        if (!(int)$g['n']) continue;
+        $pid = (int)$g['perusahaan_id'];
+        // Bagian-bagian yang akan dicatat: satu bagian (seluruh perusahaan) atau satu per departemen.
+        $bagian = [];
+        if (gj_dirinci($pid)) {
+            foreach (gj_rincian_periode($g, $bulan) as $d) if ($d['akun_id']) $bagian[] = ['akun_id' => $d['akun_id'], 'n' => $d['n'], 'total' => $d['total'], 'dept' => $d['nama'] !== '' ? $d['nama'] : 'Tanpa departemen'];
+        } elseif ($aid = $map[$pid] ?? null) {
+            $bagian[] = ['akun_id' => $aid, 'n' => (int)$g['n'], 'total' => (float)$g['total'], 'dept' => null];
+        }
+        foreach ($bagian as $b) {
+            $aid = $b['akun_id'];
+            if (!isset($akun[$aid])) continue;
+            $ref = 'gaji:' . $g['periode_id'] . ':' . $aid;
+            if (!$draft && $g['status'] !== 'final' && !isset($sudah[$ref])) continue;
+            if (!isset($u[$ref])) {
+                $u[$ref] = ['ref' => $ref, 'akun_id' => $aid, 'pos_id' => (int)$akun[$aid]['pos_id'], 'akun' => label_akun($akun[$aid]),
+                            'pos' => $akun[$aid]['pos_nama'], 'perusahaan' => $g['perusahaan'], 'status' => $g['status'],
+                            'n' => 0, 'thp' => 0.0, 'total' => 0.0, 'dept' => []];
+            }
+            $u[$ref]['n'] += $b['n']; $u[$ref]['thp'] += $b['total']; $u[$ref]['total'] += $b['total'];
+            if ($b['dept'] !== null) $u[$ref]['dept'][] = $b['dept'];
+        }
     }
     return $u;
 }
+
+/**
+ * Catat departemen tiap karyawan untuk periode final yang dirinci (sekali saja, saat pertama ditarik), dan hapus
+ * catatan untuk periode yang dibuka kembali (draft) supaya mengikuti data SIGAJI terbaru saat difinalisasi lagi.
+ */
+function gj_kunci_departemen(string $bulan): void {
+    $grup = gj_ringkas($bulan, true);
+    if (!$grup || !gj_map_dept()) return;
+    $final = []; $draft = [];
+    foreach ($grup as $g) {
+        if (!gj_dirinci((int)$g['perusahaan_id'])) continue;
+        if ($g['status'] === 'final') $final[] = (int)$g['periode_id']; else $draft[] = (int)$g['periode_id'];
+    }
+    if ($draft) q('DELETE FROM gaji_dept_kunci WHERE periode_id IN (' . implode(',', array_fill(0, count($draft), '?')) . ')', $draft);
+    if ($final) {
+        $slip = gj_rows('SELECT s.periode_id, s.karyawan_id, k.departemen FROM slip_gaji s LEFT JOIN karyawan k ON k.id = s.karyawan_id
+                         WHERE s.periode_id IN (' . implode(',', array_fill(0, count($final), '?')) . ')', $final);
+        $ins = db()->prepare('INSERT IGNORE INTO gaji_dept_kunci (periode_id, karyawan_id, departemen, created_at) VALUES (?, ?, ?, ?)');
+        foreach ($slip as $x) $ins->execute([(int)$x['periode_id'], (int)$x['karyawan_id'], mb_substr(gj_dept_nama($x['departemen']), 0, 100), now()]);
+    }
+    gj_rincian($bulan, true);
+}
+
 /** Tarik gaji bulan ini ke transaksi: tambah baru, perbarui yang berubah, hapus yang tidak lagi dipetakan. */
 function gj_terapkan(string $bulan, bool $draft = false): array {
     wajib_buka($bulan);
+    gj_kunci_departemen($bulan);
     $u = gj_usulan($bulan, $draft); $n = ['baru' => 0, 'ubah' => 0, 'hapus' => 0];
     $ada = []; foreach (rows("SELECT * FROM transaksi WHERE sumber = 'gaji' AND bulan = ?", [$bulan]) as $t) $ada[$t['sumber_ref']] = $t;
     db()->beginTransaction();
     try {
         foreach ($u as $ref => $g) {
-            $ur = mb_substr('Gaji Karyawan ' . $g['perusahaan'] . ' bulan ' . bulan_label($bulan), 0, 255);   // sama dengan Pengajuan Dana SIGAJI
-            $ket = mb_substr($g['n'] . ' karyawan · ' . 'Total sesuai Pengajuan Dana SIGAJI' . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
+            // sama dengan Pengajuan Dana SIGAJI; bila dirinci, nama departemen ditambahkan
+            $ur = mb_substr('Gaji Karyawan ' . $g['perusahaan'] . ($g['dept'] ? ' (' . implode(', ', $g['dept']) . ')' : '') . ' bulan ' . bulan_label($bulan), 0, 255);
+            $ket = mb_substr($g['n'] . ' karyawan · ' . ($g['dept'] ? 'Rincian per departemen dari SIGAJI' : 'Total sesuai Pengajuan Dana SIGAJI') . ($g['status'] !== 'final' ? ' · periode belum final' : ''), 0, 255);
             $tot = round($g['total'], 2);
             if (isset($ada[$ref])) {
                 $t = $ada[$ref]; unset($ada[$ref]);
