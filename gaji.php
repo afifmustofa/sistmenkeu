@@ -13,20 +13,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($_POST['map'] ?? [] as $pid => $aid) {
                 q("INSERT INTO gaji_map (perusahaan_id, departemen, akun_id) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE akun_id = VALUES(akun_id)", [(int)$pid, (int)$aid ?: null]);
             }
+            // Sumber rincian per perusahaan (kolom Departemen atau Jabatan di SIGAJI). Bila diganti, daftar di bawah
+            // masih memakai sumber lama, jadi pemetaannya belum diproses pada simpanan ini.
+            $gantiSumber = [];
+            foreach ($_POST['sumber'] ?? [] as $pid => $sb) if (gj_set_sumber((int)$pid, (string)$sb)) $gantiSumber[(int)$pid] = true;
             // Departemen → akun. Nama departemen dikirim dalam bentuk hex supaya karakter apa pun aman sebagai nama field.
             foreach ($_POST['map_dept'] ?? [] as $pid => $daftar) {
+                if (isset($gantiSumber[(int)$pid])) continue;
                 foreach ((array)$daftar as $kode => $aid) {
                     $hex = substr((string)$kode, 1);   // format "d<hex>"
                     if (($kode[0] ?? '') !== 'd' || $hex === '' || !ctype_xdigit($hex) || strlen($hex) % 2) continue;
-                    $dept = mb_substr(gj_dept_nama(hex2bin($hex)), 0, 100);
-                    if ($dept === '') continue;
+                    if (gj_dept_nama(hex2bin($hex)) === '') continue;
+                    $dept = gj_simpan_peta((int)$pid, hex2bin($hex));
                     if ((int)$aid) q('INSERT INTO gaji_map (perusahaan_id, departemen, akun_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE akun_id = VALUES(akun_id)', [(int)$pid, $dept, (int)$aid]);
                     else q('DELETE FROM gaji_map WHERE perusahaan_id = ? AND departemen = ?', [(int)$pid, $dept]);
                 }
             }
             gj_map(true); gj_map_dept(true);
             log_act('Ubah pemetaan gaji', 'gaji');
-            flash('Pemetaan tersimpan.');
+            flash('Pemetaan tersimpan.' . ($gantiSumber ? ' Sumber rincian diganti — silakan pilih akun untuk daftar yang baru.' : ''));
         }
         if (isset($_POST['tarik'])) {
             $n = gj_terapkan($bulan, $draft);
@@ -54,7 +59,7 @@ foreach ($mapDept as $pid => $ds) foreach ($ds as $k => $d) $deptForm[$pid][$k] 
 foreach ($deptForm as &$_d) uksort($_d, 'strnatcasecmp'); unset($_d);
 // Bagian gaji yang tidak akan dicatat karena departemennya belum punya akun dan perusahaannya juga tidak dipetakan.
 $tidakDicatat = [];
-foreach ($grup as $g) if (gj_dirinci((int)$g['perusahaan_id'])) foreach (gj_rincian_periode($g, $bulan) as $d) if (!$d['akun_id']) $tidakDicatat[] = ['perusahaan' => $g['perusahaan']] + $d;
+foreach ($grup as $g) if (gj_dirinci((int)$g['perusahaan_id'])) foreach (gj_rincian_periode($g, $bulan) as $d) if (!$d['akun_id']) $tidakDicatat[] = ['perusahaan' => $g['perusahaan'], 'pid' => (int)$g['perusahaan_id']] + $d;
 $title = 'Tarik Gaji';
 require __DIR__ . '/inc/header.php';
 ?>
@@ -92,7 +97,7 @@ if (!$_rumusBaru): ?>
           <?php if ($dirinci): foreach (gj_rincian_periode($g, $bulan) as $d): $da = $d['akun_id']; ?>
           <tr class="small <?= $g['status'] !== 'final' && !$draft ? 'text-body-secondary' : '' ?>">
             <td></td>
-            <td class="ps-4">↳ <?= $d['nama'] !== '' ? e($d['nama']) : '<i>Tanpa departemen</i>' ?><div class="sub"><?= (int)$d['n'] ?> karyawan</div></td>
+            <td class="ps-4">↳ <?= $d['nama'] !== '' ? e($d['nama']) : '<i>' . gj_label_kosong((int)$g['perusahaan_id']) . '</i>' ?><div class="sub"><?= (int)$d['n'] ?> karyawan</div></td>
             <td></td>
             <td class="num-col"><?= rupiah($d['total']) ?></td>
             <td><?php if ($da && isset($akunInfo[$da])): ?><?= e($akunInfo[$da]['pos_nama'] . ' › ' . label_akun($akunInfo[$da])) ?><?= $d['asal'] === 'perusahaan' ? ' <span class="text-body-secondary">(akun perusahaan)</span>' : '' ?><?php else: ?><span class="text-danger">belum dipetakan — tidak dicatat</span><?php endif; ?></td></tr>
@@ -121,7 +126,7 @@ if (!$_rumusBaru): ?>
       <?php if (array_filter($grup, fn($g) => $g['status'] !== 'final')): ?><p class="small text-warning-emphasis mb-2"><i class="bi bi-hourglass-split me-1"></i>Periode berstatus <b>draft</b> masih bisa berubah di SIGAJI<?= $draft ? '' : ' dan belum dicatat. Klik "Ikut catat periode draft" bila perlu dicatat sekarang' ?>.</p><?php endif; ?>
 
       <?php if ($tidakDicatat): ?><div class="alert alert-danger small py-2"><i class="bi bi-exclamation-triangle me-1"></i><b>Ada gaji yang tidak akan dicatat</b> karena departemennya belum dipetakan dan perusahaannya tidak punya akun utama:
-        <ul class="mb-0"><?php foreach ($tidakDicatat as $x): ?><li><?= e($x['perusahaan']) ?> › <?= $x['nama'] !== '' ? e($x['nama']) : 'Tanpa departemen' ?>: <?= rupiah($x['total']) ?> (<?= (int)$x['n'] ?> karyawan)</li><?php endforeach; ?></ul>
+        <ul class="mb-0"><?php foreach ($tidakDicatat as $x): ?><li><?= e($x['perusahaan']) ?> › <?= $x['nama'] !== '' ? e($x['nama']) : gj_label_kosong((int)$x['pid']) ?>: <?= rupiah($x['total']) ?> (<?= (int)$x['n'] ?> karyawan)</li><?php endforeach; ?></ul>
         Petakan departemen tersebut, atau pilih akun utama perusahaan sebagai penampung, di panel samping.</div><?php endif; ?>
       <h3 class="h6 mt-3">Akan dicatat di <?= e(APP_NAME) ?></h3>
       <?php foreach ($usulan as $ref => $u2): $t = $ada[$ref] ?? null; ?>
@@ -136,12 +141,14 @@ if (!$_rumusBaru): ?>
   <div class="col-xl-4"><div class="card"><div class="card-body">
     <div class="card-title-row"><h2>Perusahaan → akun</h2></div>
     <p class="sub">Gaji tiap perusahaan di SIGAJI dicatat ke akun mana di <?= e(APP_NAME) ?>. Cukup diatur sekali.</p>
-    <p class="sub"><b>Rinci per departemen</b>: buka "Departemen" di bawah nama perusahaan lalu pilih akun tiap departemen. Departemen yang dibiarkan "ikut akun perusahaan" (dan karyawan tanpa departemen) masuk ke akun utama perusahaan. Departemen diambil dari kolom <i>Departemen</i> data karyawan di SIGAJI.</p>
-    <?php foreach ($perusahaan as $p): $pid = (int)$p['id']; $daftarD = $deptForm[$pid] ?? []; $nPeta = count($mapDept[$pid] ?? []); ?>
+    <p class="sub"><b>Rinci per departemen</b>: buka "Departemen" di bawah nama perusahaan lalu pilih akun tiap departemen. Departemen yang dibiarkan "ikut akun perusahaan" (dan karyawan yang kosong) masuk ke akun utama perusahaan. Departemen bisa diambil dari kolom <i>Departemen</i> atau <i>Jabatan</i> data karyawan di SIGAJI — pilih di "Rinci berdasarkan", lalu klik Simpan pemetaan.</p>
+    <?php foreach ($perusahaan as $p): $pid = (int)$p['id']; $daftarD = $deptForm[$pid] ?? []; $nPeta = count($mapDept[$pid] ?? []); $sumber = gj_sumber($pid); $labelS = $sumber === 'jabatan' ? 'Jabatan' : 'Departemen'; ?>
       <div class="mb-2"><label class="form-label small mb-1" for="mp<?= $pid ?>"><?= e($p['nama']) ?></label>
         <select id="mp<?= $pid ?>" name="map[<?= $pid ?>]" class="form-select form-select-sm"><option value="0"><?= $nPeta ? '— tidak ada akun utama —' : '— tidak dicatat —' ?></option><?= opsi_akun($map[$pid] ?? null) ?></select>
+        <div class="d-flex align-items-center gap-2 mt-1 ms-2"><label class="small text-body-secondary text-nowrap" for="sb<?= $pid ?>">Rinci berdasarkan</label>
+          <select id="sb<?= $pid ?>" name="sumber[<?= $pid ?>]" class="form-select form-select-sm" style="max-width:150px"><option value="departemen">Departemen</option><option value="jabatan" <?= $sumber === 'jabatan' ? 'selected' : '' ?>>Jabatan</option></select></div>
         <?php if ($daftarD): ?>
-        <details class="mt-1 ms-2" <?= $nPeta ? 'open' : '' ?>><summary class="small">Departemen (<?= count($daftarD) ?>)<?= $nPeta ? ' · ' . $nPeta . ' dirinci' : '' ?></summary>
+        <details class="mt-1 ms-2" <?= $nPeta ? 'open' : '' ?>><summary class="small"><?= $labelS ?> (<?= count($daftarD) ?>)<?= $nPeta ? ' · ' . $nPeta . ' dirinci' : '' ?></summary>
           <?php foreach ($daftarD as $k => $nama): $hex = 'd' . bin2hex($nama); ?>
             <div class="d-flex align-items-center gap-2 mt-1"><label class="small text-truncate" style="width:42%" for="md<?= $pid ?>_<?= $hex ?>" title="<?= e($nama) ?>"><?= e($nama) ?></label>
               <select id="md<?= $pid ?>_<?= $hex ?>" name="map_dept[<?= $pid ?>][<?= $hex ?>]" class="form-select form-select-sm"><option value="0">— ikut akun perusahaan —</option><?= opsi_akun($mapDept[$pid][$k]['akun'] ?? null) ?></select></div>
