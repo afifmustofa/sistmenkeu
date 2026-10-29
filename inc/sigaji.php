@@ -90,9 +90,20 @@ function gj_nilai_rinci(array $karyawan, int $perusahaanId): string {
 }
 /** Label untuk karyawan yang kolom rinciannya kosong. */
 function gj_label_kosong(int $perusahaanId): string { return gj_sumber($perusahaanId) === 'jabatan' ? 'Tanpa jabatan' : 'Tanpa departemen'; }
-/** Nilai yang disimpan di gaji_map.departemen untuk satu nama departemen/jabatan. */
-function gj_simpan_peta(int $perusahaanId, string $nama): string {
-    return mb_substr((gj_sumber($perusahaanId) === 'jabatan' ? GJ_PREFIX_JABATAN : '') . gj_dept_nama($nama), 0, 100);
+/** Nilai yang disimpan di gaji_map.departemen untuk satu nama departemen/jabatan (sumber bawaan: sumber perusahaan saat ini). */
+function gj_simpan_peta(int $perusahaanId, string $nama, ?string $sumber = null): string {
+    $sumber ??= gj_sumber($perusahaanId);
+    return mb_substr(($sumber === 'jabatan' ? GJ_PREFIX_JABATAN : '') . gj_dept_nama($nama), 0, 100);
+}
+/** Semua pemetaan departemen & jabatan (untuk form): [perusahaan_id => ['departemen'|'jabatan' => [kunci => ['nama', 'akun']]]]. */
+function gj_peta_semua(): array {
+    $o = [];
+    foreach (rows("SELECT * FROM gaji_map WHERE departemen <> '' AND akun_id IS NOT NULL") as $r) {
+        $nama = (string)$r['departemen']; $sb = 'departemen';
+        if (str_starts_with($nama, GJ_PREFIX_JABATAN)) { $sb = 'jabatan'; $nama = substr($nama, strlen(GJ_PREFIX_JABATAN)); }
+        $o[(int)$r['perusahaan_id']][$sb][gj_dept_kunci($nama)] = ['nama' => gj_dept_nama($nama), 'akun' => (int)$r['akun_id']];
+    }
+    return $o;
 }
 
 /** Pemetaan departemen → akun (sesuai sumber rincian tiap perusahaan): [perusahaan_id => [kunci => ['nama', 'akun']]]. */
@@ -154,18 +165,26 @@ function gj_rincian(string $bulan, bool $segarkan = false): array {
     return $cache[$bulan] = $o;
 }
 
-/** Daftar departemen (atau jabatan, sesuai sumber) karyawan aktif per perusahaan di SIGAJI: [perusahaan_id => [kunci => nama]]. */
-function gj_daftar_departemen(): array {
+/**
+ * Daftar departemen (atau jabatan) karyawan aktif per perusahaan di SIGAJI: [perusahaan_id => [kunci => nama]].
+ * $sumber null = sesuai sumber tiap perusahaan; 'departemen' / 'jabatan' = paksa kolom itu.
+ */
+function gj_daftar_departemen(?string $sumber = null): array {
     $o = [];
     try {
         $varian = [];
         foreach (gj_rows("SELECT perusahaan_id, departemen, jabatan FROM karyawan WHERE status = 'aktif'") as $r) {
-            $pid = (int)$r['perusahaan_id']; $nama = gj_nilai_rinci($r, $pid); $k = mb_strtolower($nama);
+            $pid = (int)$r['perusahaan_id'];
+            $nama = $sumber === null ? gj_nilai_rinci($r, $pid) : gj_dept_nama($sumber === 'jabatan' ? $r['jabatan'] : $r['departemen']);
+            $k = mb_strtolower($nama);
             if ($nama === '') continue;
             $varian[$pid][$k][$nama] = ($varian[$pid][$k][$nama] ?? 0) + 1;
         }
         $peta = gj_map_dept();
-        foreach ($varian as $pid => $ds) foreach ($ds as $k => $v) { $o[$pid][$k] = $peta[$pid][$k]['nama'] ?? gj_pilih_nama($v); }
+        $semua = $sumber === null ? null : gj_peta_semua();
+        foreach ($varian as $pid => $ds) foreach ($ds as $k => $v) {
+            $o[$pid][$k] = ($sumber === null ? ($peta[$pid][$k]['nama'] ?? null) : ($semua[$pid][$sumber][$k]['nama'] ?? null)) ?? gj_pilih_nama($v);
+        }
     } catch (Throwable $e) { error_log('[SISMENKEU] Daftar departemen SIGAJI: ' . $e->getMessage()); }
     foreach ($o as &$d) uksort($d, 'strnatcasecmp'); unset($d);
     return $o;
