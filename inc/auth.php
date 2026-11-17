@@ -17,6 +17,7 @@ const AKSES = [
     'tagihan'        => ['finance'],
     'tagihan_form'   => ['finance'],
     'sikendali'      => ['finance'],
+    'siproyek'       => ['finance'],
     'rekap'          => ['finance', 'pimpinan'],
     'laporan_pos'    => ['finance', 'pimpinan'],
     'tren'           => ['finance', 'pimpinan'],

@@ -8,7 +8,7 @@ $posId = (int)($_GET['pos'] ?? ($posList[0]['id'] ?? 0));
 $pos = row('SELECT * FROM pos WHERE id = ?', [$posId]);
 if (!$pos) { flash('Pos tidak ditemukan.', 'danger'); redirect('rekap.php'); }
 
-$auto = sk_otomatis($bulan);
+$auto = sk_otomatis($bulan); sp_otomatis($bulan);
 if (($_GET['export'] ?? '') === 'xlsx') {
     require_once __DIR__ . '/inc/export.php';
     export_bulanan($bulan, $posId)->download('Laporan-' . $pos['kode'] . '-' . $bulan . '.xlsx');

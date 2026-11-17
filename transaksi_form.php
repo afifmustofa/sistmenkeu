@@ -8,7 +8,8 @@ $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $trx = $id ? row('SELECT * FROM transaksi WHERE id = ?', [$id]) : null;
 if ($id && !$trx) { flash('Transaksi tidak ditemukan.', 'danger'); redirect('transaksi.php'); }
 if ($trx && $trx['sumber'] === 'tagihan') redirect('tagihan_form.php?id=' . (int)$trx['tagihan_id']);
-$dariSk = $trx && str_starts_with($trx['sumber'], 'sk_');
+$dariSk = $trx && sistem_asal($trx['sumber']) !== null;   // dari SIKENDALI / SIPROYEK: nominal dkk mengikuti sistem asal
+$asal = $trx ? sistem_asal($trx['sumber']) : null;
 
 $akunAll = []; foreach (daftar_akun() as $a) $akunAll[(int)$a['id']] = $a;
 $posAll = daftar_pos();
@@ -154,7 +155,7 @@ require __DIR__ . '/inc/header.php';
   <a href="<?= e($kembali) ?>" class="btn btn-light"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
 </div>
 <?php if ($tutup): ?><div class="alert alert-warning"><i class="bi bi-lock-fill me-1"></i>Bulan ini sudah <b>tutup buku</b>. Data tidak bisa diubah sampai Superadmin membuka kembali periode di menu Rekap Bulanan.</div><?php endif; ?>
-<?php if ($dariSk): ?><div class="alert alert-info"><i class="bi bi-link-45deg me-1"></i>Data ini berasal dari <b>SIKENDALI</b> (<?= e($trx['sumber_info']) ?>). Nominal, tanggal, dan uraian mengikuti SIKENDALI dan diperbarui otomatis saat ditarik. Di sini Anda hanya bisa memindah akun/sub-kelompok dan menambah catatan.<?php if ($trx['sumber'] === 'sk_pengajuan'): ?> Status pembayaran: <?= chip_bayar($trx) ?> · <a href="bayar.php?id=<?= $id ?>"><?= $trx['status_bayar'] === 'belum' ? 'Bayar & unggah bukti' : 'Lihat pembayaran' ?></a><?php endif; ?></div><?php endif; ?>
+<?php if ($dariSk): ?><div class="alert alert-info"><i class="bi bi-link-45deg me-1"></i>Data ini berasal dari <b><?= e($asal) ?></b> (<?= e($trx['sumber_info']) ?>). Nominal, tanggal, dan uraian mengikuti <?= e($asal) ?> dan diperbarui otomatis saat ditarik. Di sini Anda hanya bisa memindah akun/sub-kelompok dan menambah catatan.<?php if (in_array($trx['sumber'], SUMBER_BAYAR, true)): ?> Status pembayaran: <?= chip_bayar($trx) ?> · <a href="bayar.php?id=<?= $id ?>"><?= $trx['status_bayar'] === 'belum' ? 'Bayar & unggah bukti' : 'Lihat pembayaran' ?></a><?php endif; ?></div><?php endif; ?>
 
 <form method="post" enctype="multipart/form-data" data-calc data-total="#grand-total">
   <?= csrf_field() ?>

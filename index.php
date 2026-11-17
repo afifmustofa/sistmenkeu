@@ -4,6 +4,7 @@ $me = require_login();
 $bulan = bulan_aktif();
 $lalu = bulan_geser($bulan, -1);
 $auto = sk_otomatis($bulan);
+$autoSp = sp_otomatis($bulan);
 
 $per = periode($bulan);
 $total = total_bulan($bulan); $totalLalu = total_bulan($lalu);
@@ -12,6 +13,8 @@ $ang = anggaran_per_akun($bulan); $angTot = array_sum($ang);
 $tren = tren_total($bulan, 6);
 $skTot = (float)val("SELECT COALESCE(SUM(biaya),0) FROM transaksi WHERE bulan = ? AND sumber IN ('sk_pengajuan','sk_kas')", [$bulan]);
 $skPending = 0; $skOk = false;
+$spPending = 0;
+if (sp_aktif() && boleh_ubah() && sp_db()) { try { $h = sp_bandingkan($bulan); $spPending = count($h['baru']) + count($h['berubah']); } catch (Throwable $e) { error_log('[SISMENKEU] dashboard SIPROYEK: ' . $e->getMessage()); } }
 if (sk_aktif() && boleh_ubah() && sk_db()) { try { $h = sk_bandingkan($bulan); $skPending = count($h['baru']) + count($h['berubah']); $skOk = true; } catch (Throwable $e) { error_log('[SISMENKEU] dashboard SIKENDALI: ' . $e->getMessage()); } }
 $belum = belum_dibayar();
 $posAll = daftar_pos();
@@ -30,9 +33,10 @@ $lewat = []; foreach ($ang as $aid => $v) if ($v > 0 && ($cur[$aid] ?? 0) > $v) 
 $perhatian = [];
 if (is_admin()) foreach (keamanan_peringatan() as $_w) $perhatian[] = ['pengaturan.php#keamanan', 'bi-shield-exclamation', e($_w), 'Keamanan', true];
 $ngs = (int)val("SELECT COUNT(*) FROM transaksi WHERE sk_tulis = 'gagal'");
-if ($ngs && boleh_ubah()) $perhatian[] = ['pembayaran.php?tab=lunas', 'bi-exclamation-octagon', $ngs . ' status pembayaran belum terkirim ke SIKENDALI', 'Periksa', true];
-if ($belum['n']) $perhatian[] = ['pembayaran.php', 'bi-credit-card-2-front', $belum['n'] . ' pengajuan SIKENDALI menunggu dibayar (' . rupiah($belum['total']) . ')', 'Bayar', true];
+if ($ngs && boleh_ubah()) $perhatian[] = ['pembayaran.php?tab=lunas', 'bi-exclamation-octagon', $ngs . ' status pembayaran belum terkirim ke SIKENDALI/SIPROYEK', 'Periksa', true];
+if ($belum['n']) $perhatian[] = ['pembayaran.php', 'bi-credit-card-2-front', $belum['n'] . ' pengajuan dana menunggu dibayar (' . rupiah($belum['total']) . ')', 'Bayar', true];
 if ($skPending) $perhatian[] = ['sikendali.php', 'bi-link-45deg', $skPending . ' data SIKENDALI belum masuk laporan', 'Tarik sekarang', true];
+if ($spPending) $perhatian[] = ['siproyek.php', 'bi-building-gear', $spPending . ' pengajuan SIPROYEK belum masuk antrean', 'Tarik sekarang', true];
 if (!bulan_tutup($lalu) && total_bulan($lalu) > 0 && boleh_ubah()) $perhatian[] = ['rekap.php?bulan=' . $lalu, 'bi-lock', 'Buku ' . bulan_label($lalu) . ' belum ditutup', 'Periksa & tutup', false];
 $tgLalu = (int)val('SELECT COUNT(*) FROM tagihan WHERE bulan = ?', [$lalu]); $tgIni = (int)val('SELECT COUNT(*) FROM tagihan WHERE bulan = ?', [$bulan]);
 if ($tgLalu > $tgIni && boleh_ubah()) $perhatian[] = ['tagihan.php?bulan=' . $bulan, 'bi-diagram-3', ($tgLalu - $tgIni) . ' tagihan rutin bulan lalu belum dicatat bulan ini', 'Tagihan', false];

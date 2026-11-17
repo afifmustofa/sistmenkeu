@@ -39,6 +39,7 @@ require __DIR__ . '/inc/header.php';
       <tr><td class="text-body-secondary">Lembaga</td><td><?= e(APP_COMPANY) ?></td></tr>
       <tr><td class="text-body-secondary">Judul laporan</td><td><?= e(APP_UNIT) ?></td></tr>
       <tr><td class="text-body-secondary">SIKENDALI</td><td><span class="status <?= $skStatus[1] ?>"><?= e($skStatus[0]) ?></span></td></tr>
+      <tr><td class="text-body-secondary">SIPROYEK</td><td><?php $ps = !sp_aktif() ? ['Belum diatur', 'muted'] : (sp_db() ? ['Tersambung ke database ' . SP_DB_NAME, 'ok'] : ['Gagal tersambung', 'bad']); ?><span class="status <?= $ps[1] ?>"><?= e($ps[0]) ?></span></td></tr>
       <tr><td class="text-body-secondary">Sistem Slip Gaji</td><td><?php $gs = !gj_aktif() ? ['Belum diatur', 'muted'] : (gj_db() ? ['Tersambung', 'ok'] : ['Gagal tersambung', 'bad']); ?><span class="status <?= $gs[1] ?>"><?= e($gs[0]) ?></span></td></tr>
       <tr><td class="text-body-secondary">Email pengirim</td><td><?= e(defined('MAIL_FROM') ? MAIL_FROM : '-') ?></td></tr>
       <tr><td class="text-body-secondary">Cron harian</td><td><?= ($t = pengaturan('cron_terakhir')) ? 'terakhir ' . e(tgl($t, true)) : '<span class="text-warning">belum pernah berjalan</span>' ?></td></tr>

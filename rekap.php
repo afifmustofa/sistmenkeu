@@ -19,6 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             flash('Data periode tersimpan.');
         } elseif ($aksi === 'tutup') {
             wajib_buka($bulan);
+            if (sp_aktif() && sp_db()) {   // pastikan pengajuan SIPROYEK terbaru ikut sebelum dikunci
+                try { sp_terapkan($bulan); } catch (PDOException $e) { error_log('[SISMENKEU] tutup buku SIPROYEK: ' . $e->getMessage()); throw new RuntimeException('Gagal menarik data SIPROYEK terbaru, buku belum ditutup. Coba lagi beberapa saat lagi.'); }
+            }
             if (sk_aktif() && sk_db()) {   // pastikan data SIKENDALI terbaru ikut sebelum dikunci
                 try { sk_terapkan($bulan); } catch (PDOException $e) { error_log('[SISMENKEU] tutup buku: ' . $e->getMessage()); throw new RuntimeException('Gagal menarik data SIKENDALI terbaru, buku belum ditutup. Coba lagi beberapa saat lagi.'); }
             }
@@ -35,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
     redirect('rekap.php?bulan=' . $bulan);
 }
 
-$auto = sk_otomatis($bulan);
+$auto = sk_otomatis($bulan); sp_otomatis($bulan);
 if (($_GET['export'] ?? '') === 'xlsx') {
     require_once __DIR__ . '/inc/export.php';
     log_act('Unduh Excel rekap ' . bulan_label($bulan), 'periode');

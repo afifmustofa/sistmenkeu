@@ -42,11 +42,11 @@ function tabel_email(array $baris): string {
 
 /** Pengajuan baru dari SIKENDALI masuk antrean pembayaran → Finance & Manager. */
 function notif_pengajuan_baru(array $kandidat): void {
-    $b = array_values(array_filter($kandidat, fn($k) => $k['sumber'] === 'sk_pengajuan' && empty($k['bayar_sk'])));
+    $b = array_values(array_filter($kandidat, fn($k) => in_array($k['sumber'], SUMBER_BAYAR, true) && empty($k['bayar_sk'])));
     if (!$b) return;
     $tot = array_sum(array_column($b, 'biaya'));
     kirim_email(email_peran('finance', 'manager'), count($b) . ' pengajuan dana baru menunggu dibayar',
-        '<p>Pengajuan dana berikut sudah disetujui di SIKENDALI dan masuk antrean pembayaran (total <b>' . e(rupiah($tot)) . '</b>):</p>'
+        '<p>Pengajuan dana berikut sudah disetujui di ' . e(sistem_asal($b[0]['sumber']) ?? 'sistem asal') . ' dan masuk antrean pembayaran (total <b>' . e(rupiah($tot)) . '</b>):</p>'
         . tabel_email(array_map(fn($k) => [$k['no_bukti'] . ' · ' . $k['uraian'] . ($k['vendor'] ? ' · ' . $k['vendor'] : ''), rupiah($k['biaya'])], array_slice($b, 0, 15))),
         'peng-baru:' . implode(',', array_column($b, 'ref')));
 }

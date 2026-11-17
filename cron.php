@@ -22,6 +22,12 @@ $jalan('SIKENDALI', function () {
     for ($i = -2; $i <= 1; $i++) { $b = bulan_geser(date('Y-m'), $i); if (bulan_tutup($b)) continue; $n = sk_terapkan($b); $t[] = "$b +{$n['baru']}/~{$n['ubah']}"; }
     return implode(', ', $t) . " · kirim ulang status $u";
 });
+$jalan('SIPROYEK', function () {
+    if (!sp_aktif() || !sp_db()) return 'tidak disambungkan';
+    $u = sp_tulis_ulang(); $t = [];
+    for ($i = -2; $i <= 1; $i++) { $b = bulan_geser(date('Y-m'), $i); if (bulan_tutup($b)) continue; $n = sp_terapkan($b); $t[] = "$b +{$n['baru']}/~{$n['ubah']}"; }
+    return implode(', ', $t) . " · kirim ulang status $u";
+});
 $jalan('Gaji', function () {
     if (!gj_aktif() || !gj_db()) return 'tidak disambungkan';
     $t = [];

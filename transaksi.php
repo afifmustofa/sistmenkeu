@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && boleh_ubah()) {
             wajib_buka($t['bulan']);
             if ($t['sumber'] === 'tagihan') throw new RuntimeException($t['no_bukti'] . ' adalah bagian tagihan bersama; hapus lewat menu Tagihan Bersama.');
             if (str_starts_with($t['sumber'], 'sk_')) throw new RuntimeException($t['no_bukti'] . ' berasal dari SIKENDALI; batalkan di SIKENDALI lalu hapus lewat menu Tarik SIKENDALI.');
+            if ($t['sumber'] === 'sp_dana') throw new RuntimeException($t['no_bukti'] . ' berasal dari SIPROYEK; batalkan di SIPROYEK lalu hapus lewat menu Tarik SIPROYEK.');
             if ($t['sumber'] === 'gaji') throw new RuntimeException($t['no_bukti'] . ' berasal dari SIGAJI; atur lewat menu Tarik Gaji.');
             $hapus[] = $t;
         }
@@ -41,6 +42,7 @@ if (!$f['semua']) { $where[] = 't.bulan = ?'; $par[] = $bulan; }
 if ($f['pos']) { $where[] = 't.pos_id = ?'; $par[] = $f['pos']; }
 if ($f['akun']) { $where[] = 't.akun_id = ?'; $par[] = $f['akun']; }
 if ($f['sumber'] === 'sikendali') $where[] = "t.sumber IN ('sk_pengajuan','sk_kas')";
+elseif ($f['sumber'] === 'siproyek') $where[] = "t.sumber = 'sp_dana'";
 elseif ($f['sumber'] === 'belum') $where[] = "t.status_bayar = 'belum'";
 elseif (isset(SUMBER[$f['sumber']])) { $where[] = 't.sumber = ?'; $par[] = $f['sumber']; }
 if ($f['cari'] !== '') { $where[] = '(t.uraian LIKE ? OR t.vendor LIKE ? OR t.no_bukti LIKE ? OR t.keterangan LIKE ? OR t.pic LIKE ?)'; array_push($par, ...array_fill(0, 5, '%' . $f['cari'] . '%')); }
@@ -84,7 +86,7 @@ require __DIR__ . '/inc/header.php';
   <input type="hidden" name="bulan" value="<?= e($bulan) ?>">
   <div class="col-sm-6 col-lg-3"><select name="pos" class="form-select" onchange="this.form.akun.value='';this.form.submit()"><option value="">Semua pos</option><?php foreach (daftar_pos() as $p): ?><option value="<?= $p['id'] ?>"<?= $f['pos'] === (int)$p['id'] ? ' selected' : '' ?>><?= e($p['nama']) ?></option><?php endforeach; ?></select></div>
   <div class="col-sm-6 col-lg-3"><select name="akun" class="form-select" onchange="this.form.submit()"><option value="">Semua akun</option><?= opsi_akun($f['akun'] ?: null, false, $f['pos'] ?: null) ?></select></div>
-  <div class="col-sm-6 col-lg-2"><select name="sumber" class="form-select" onchange="this.form.submit()"><option value="">Semua sumber</option><option value="manual"<?= $f['sumber'] === 'manual' ? ' selected' : '' ?>>Input manual</option><option value="tagihan"<?= $f['sumber'] === 'tagihan' ? ' selected' : '' ?>>Tagihan bersama</option><option value="sikendali"<?= $f['sumber'] === 'sikendali' ? ' selected' : '' ?>>Dari SIKENDALI</option><option value="belum"<?= $f['sumber'] === 'belum' ? ' selected' : '' ?>>Belum dibayar</option></select></div>
+  <div class="col-sm-6 col-lg-2"><select name="sumber" class="form-select" onchange="this.form.submit()"><option value="">Semua sumber</option><option value="manual"<?= $f['sumber'] === 'manual' ? ' selected' : '' ?>>Input manual</option><option value="tagihan"<?= $f['sumber'] === 'tagihan' ? ' selected' : '' ?>>Tagihan bersama</option><option value="sikendali"<?= $f['sumber'] === 'sikendali' ? ' selected' : '' ?>>Dari SIKENDALI</option><option value="siproyek"<?= $f['sumber'] === 'siproyek' ? ' selected' : '' ?>>Dari SIPROYEK</option><option value="belum"<?= $f['sumber'] === 'belum' ? ' selected' : '' ?>>Belum dibayar</option></select></div>
   <div class="col-sm-6 col-lg-3"><div class="search-pill"><i class="bi bi-search"></i><input name="cari" class="form-control" value="<?= e($f['cari']) ?>" placeholder="Cari uraian, vendor, no. bukti…"></div></div>
   <div class="col-lg-1 d-flex align-items-center"><div class="form-check m-0"><input class="form-check-input" type="checkbox" name="semua" value="1" id="semua"<?= $f['semua'] ? ' checked' : '' ?> onchange="this.form.submit()"><label class="form-check-label small" for="semua">Semua bulan</label></div></div>
 </form>
@@ -99,7 +101,7 @@ require __DIR__ . '/inc/header.php';
   <table class="table table-hover align-middle">
     <thead><tr><?php if (boleh_ubah() && !$tutup): ?><th style="width:28px"></th><?php endif; ?><th>Tanggal</th><th>Pos · Akun</th><th>Uraian</th><th class="num-col">Qty × Harga</th><th class="num-col">Biaya</th><th>Oleh / Vendor</th><th>Sumber</th><th></th></tr></thead>
     <tbody>
-    <?php foreach ($list as $t): $sk = str_starts_with($t['sumber'], 'sk_'); ?>
+    <?php foreach ($list as $t): $sk = (bool)sistem_asal($t['sumber']); ?>
       <tr class="<?= $sk ? 'baris-sk' : ($t['sumber'] === 'tagihan' ? 'baris-tagihan' : '') ?>">
         <?php if (boleh_ubah() && !$tutup): ?><td><?php if ($t['sumber'] === 'manual'): ?><input type="checkbox" class="form-check-input" name="hapus[]" value="<?= $t['id'] ?>" aria-label="Pilih"><?php endif; ?></td><?php endif; ?>
         <td class="text-nowrap"><?= $t['tanggal'] ? tgl_pendek($t['tanggal']) : '<span class="text-body-secondary">–</span>' ?><div class="sub"><?= e($t['no_bukti']) ?></div></td>
@@ -108,9 +110,9 @@ require __DIR__ . '/inc/header.php';
         <td class="num-col small text-body-secondary"><?php if ($t['qty'] !== null): ?><?= angka($t['qty']) ?> <?= e($t['satuan']) ?> × <?= rupiah($t['harga'], false) ?><?= (float)$t['persen'] != 100 ? ' × ' . angka($t['persen']) . '%' : '' ?><?php endif; ?></td>
         <td class="num-col fw-semibold"><?= rupiah($t['biaya']) ?></td>
         <td class="small"><?= e($t['pic']) ?><div class="sub"><?= e($t['vendor']) ?></div></td>
-        <td><?= chip_sumber($t['sumber']) ?><?php if ($t['sumber'] === 'sk_pengajuan'): ?><div class="mt-1"><a href="bayar.php?id=<?= $t['id'] ?>"><?= chip_bayar($t) ?></a></div><?php endif; ?></td>
+        <td><?= chip_sumber($t['sumber']) ?><?php if (in_array($t['sumber'], SUMBER_BAYAR, true)): ?><div class="mt-1"><a href="bayar.php?id=<?= $t['id'] ?>"><?= chip_bayar($t) ?></a></div><?php endif; ?></td>
         <td class="text-end text-nowrap">
-          <?php if ($sk && ($u = sk_url(str_starts_with($t['sumber_ref'], 'peng:') ? 'pengajuan_view.php?id=' . substr($t['sumber_ref'], 5) : 'stok_dokumen.php?id=' . substr($t['sumber_ref'], 4)))): ?><a class="link-ext me-2" href="<?= e($u) ?>" target="_blank" rel="noopener" title="Buka di SIKENDALI"><i class="bi bi-box-arrow-up-right"></i></a><?php endif; ?>
+          <?php if ($sk && ($u = url_asal($t))): ?><a class="link-ext me-2" href="<?= e($u) ?>" target="_blank" rel="noopener" title="Buka di <?= e(sistem_asal($t['sumber'])) ?>"><i class="bi bi-box-arrow-up-right"></i></a><?php endif; ?>
           <?php if (boleh_ubah()): ?><a class="btn btn-sm btn-light" href="<?= $t['sumber'] === 'tagihan' ? 'tagihan_form.php?id=' . (int)$t['tagihan_id'] : 'transaksi_form.php?id=' . $t['id'] . '&kembali=' . urlencode(url_ganti([])) ?>"><?= bulan_tutup($t['bulan']) ? 'Lihat' : 'Ubah' ?></a><?php endif; ?>
         </td>
       </tr>

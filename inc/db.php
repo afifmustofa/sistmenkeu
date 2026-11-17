@@ -6,6 +6,7 @@ if (!is_file(__DIR__ . '/../config.php')) {
 require_once __DIR__ . '/../config.php';
 // Isian config.php yang terlewat diberi nilai bawaan agar sistem tidak berhenti (lihat config.example.php)
 foreach (['DB_HOST' => 'localhost', 'SK_DB_HOST' => 'localhost', 'SK_DB_NAME' => '', 'SK_DB_USER' => '', 'SK_DB_PASS' => '', 'SK_URL' => '',
+          'SP_DB_HOST' => 'localhost', 'SP_DB_NAME' => '', 'SP_DB_USER' => '', 'SP_DB_PASS' => '', 'SP_URL' => '',
           'GJ_DB_HOST' => 'localhost', 'GJ_DB_NAME' => '', 'GJ_DB_USER' => '', 'GJ_DB_PASS' => '',
           'APP_NAME' => 'SISMENKEU', 'APP_TAGLINE' => 'Sistem Manajemen Keuangan', 'APP_COMPANY' => 'HYR Leadership Institute',
           'APP_UNIT' => 'Arroyyan-HYR Character Boarding School', 'APP_URL' => '', 'APP_SECRET' => 'sismenkeu-' . __DIR__,
@@ -56,6 +57,28 @@ function sk_db(): ?PDO {
     return $pdo;
 }
 function sk_rows(string $sql, array $p = []): array { $st = sk_db()->prepare($sql); $st->execute($p); return $st->fetchAll(); }
+
+/** Koneksi ke database SIPROYEK. null bila belum diatur / gagal. */
+function sp_db(): ?PDO {
+    static $pdo = false;
+    if ($pdo !== false) return $pdo;
+    $pdo = null;
+    if (SP_DB_NAME === '') return null;
+    if (SP_DB_USER === '') { $GLOBALS['sp_galat'] = 'SP_DB_USER (user database untuk SIPROYEK) belum diisi di config.php.'; return null; }
+    try {
+        $pdo = new PDO('mysql:host=' . SP_DB_HOST . ';dbname=' . SP_DB_NAME . ';charset=utf8mb4', SP_DB_USER, SP_DB_PASS, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_TIMEOUT => 5,
+        ]);
+        $pdo->exec("SET time_zone = '+07:00'");
+    } catch (PDOException $e) {
+        $GLOBALS['sp_galat'] = $e->getMessage();
+        error_log('[SISMENKEU] Gagal tersambung ke SIPROYEK: ' . $e->getMessage());
+        $pdo = null;
+    }
+    return $pdo;
+}
+function sp_rows(string $sql, array $p = []): array { $st = sp_db()->prepare($sql); $st->execute($p); return $st->fetchAll(); }
 
 /** Koneksi baca-saja ke database Sistem Slip Gaji. */
 function gj_aktif(): bool { return defined('GJ_DB_NAME') && GJ_DB_NAME !== ''; }

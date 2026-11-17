@@ -1,15 +1,16 @@
 <?php
-// Antrean pembayaran: pengajuan dana yang disetujui di SIKENDALI menunggu dibayar Finance.
+// Antrean pembayaran: pengajuan dana yang disetujui di SIKENDALI / SIPROYEK menunggu dibayar Finance.
 require_once __DIR__ . '/inc/auth.php';
 $me = require_login();
 $bulan = bulan_aktif();
 $tab = ($_GET['tab'] ?? '') === 'lunas' ? 'lunas' : 'antre';
 $auto = boleh_ubah() ? sk_otomatis_rentang() : null;
+$autoSp = boleh_ubah() ? sp_otomatis_rentang() : null;
 
 $sel = 'SELECT t.*, a.nama AS akun_nama, p.nama AS pos_nama, (SELECT COUNT(*) FROM lampiran l WHERE l.ref_tipe = \'bayar\' AND l.ref_id = t.id) AS n_bukti, u.nama AS pembayar
         FROM transaksi t JOIN akun a ON a.id = t.akun_id JOIN pos p ON p.id = t.pos_id LEFT JOIN users u ON u.id = t.dibayar_oleh';
 $antre = rows($sel . " WHERE t.status_bayar = 'belum' ORDER BY t.tanggal, t.id");
-$lunas = rows($sel . " WHERE t.sumber = 'sk_pengajuan' AND t.status_bayar = 'dibayar' AND t.tgl_bayar BETWEEN ? AND ? ORDER BY t.tgl_bayar DESC, t.dibayar_at DESC", [$bulan . '-01', date('Y-m-t', strtotime($bulan . '-01'))]);
+$lunas = rows($sel . " WHERE t.sumber IN ('sk_pengajuan', 'sp_dana') AND t.status_bayar = 'dibayar' AND t.tgl_bayar BETWEEN ? AND ? ORDER BY t.tgl_bayar DESC, t.dibayar_at DESC", [$bulan . '-01', date('Y-m-t', strtotime($bulan . '-01'))]);
 $totAntre = array_sum(array_map(fn($t) => (float)$t['biaya'], $antre));
 $totLunas = array_sum(array_map(fn($t) => (float)($t['nominal_bayar'] ?? $t['biaya']), $lunas));
 $lama = array_filter($antre, fn($t) => $t['tanggal'] && strtotime($t['tanggal']) < strtotime('-7 days'));
@@ -34,11 +35,12 @@ $title = 'Pembayaran';
 require __DIR__ . '/inc/header.php';
 ?>
 <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
-  <div><h1>Pembayaran</h1><p>Pengajuan dana yang sudah disetujui di SIKENDALI masuk ke sini secara otomatis. Bayar, lalu unggah bukti bayarnya.</p></div>
+  <div><h1>Pembayaran</h1><p>Pengajuan dana yang sudah disetujui di SIKENDALI dan SIPROYEK masuk ke sini secara otomatis. Bayar, lalu unggah bukti bayarnya.</p></div>
   <a href="<?= e(url_ganti(['export' => 'xlsx'])) ?>" class="btn btn-light"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
 </div>
 <?php if ($auto && $auto['baru']): ?><div class="alert alert-success"><i class="bi bi-link-45deg me-1"></i><?= $auto['baru'] ?> pengajuan baru dari SIKENDALI masuk antrean.</div><?php endif; ?>
-<?php if (!sk_aktif()): ?><div class="alert alert-warning">SIKENDALI belum disambungkan, jadi antrean belum terisi otomatis. Lihat menu <a href="sikendali.php">Tarik SIKENDALI</a>.</div><?php endif; ?>
+<?php if ($autoSp && $autoSp['baru']): ?><div class="alert alert-success"><i class="bi bi-building-gear me-1"></i><?= $autoSp['baru'] ?> pengajuan baru dari SIPROYEK masuk antrean.</div><?php endif; ?>
+<?php if (!sk_aktif() && !sp_aktif()): ?><div class="alert alert-warning">SIKENDALI dan SIPROYEK belum disambungkan, jadi antrean belum terisi otomatis. Lihat menu <a href="sikendali.php">Tarik SIKENDALI</a> dan <a href="siproyek.php">Tarik SIPROYEK</a>.</div><?php endif; ?>
 
 <div class="row g-3 mb-3">
   <div class="col-sm-6 col-xl-3"><a href="pembayaran.php" class="kpi<?= $antre ? ' hot' : '' ?>"><div class="kpi-top">Menunggu dibayar <span class="kpi-ico"><i class="bi bi-hourglass-split"></i></span></div><div class="kpi-val"><?= rupiah_ringkas($totAntre) ?></div><div class="kpi-foot"><?= count($antre) ?> pengajuan</div></a></div>
@@ -57,7 +59,7 @@ require __DIR__ . '/inc/header.php';
     <tbody><?php foreach ($antre as $t): $hari = $t['tanggal'] ? (int)floor((time() - strtotime($t['tanggal'])) / 86400) : 0; ?>
       <tr>
         <td class="text-nowrap"><?= tgl_pendek($t['tanggal']) ?><div class="sub"><?= e($t['no_bukti']) ?></div></td>
-        <td style="min-width:220px"><span class="fw-medium"><?= e($t['uraian']) ?></span><div class="sub"><?= e($t['sumber_info']) ?></div></td>
+        <td style="min-width:220px"><span class="fw-medium"><?= e($t['uraian']) ?></span><div class="sub"><?= ($s = sistem_asal($t['sumber'])) ? '<span class="chip">' . e($s) . '</span> ' : '' ?><?= e($t['sumber_info']) ?></div></td>
         <td class="small"><?= e($t['pos_nama']) ?><div class="sub"><?= e($t['akun_nama']) ?> · <?= bulan_label($t['bulan']) ?></div></td>
         <td class="small"><?= e($t['vendor']) ?><div class="sub"><?= e($t['pic']) ?></div></td>
         <td class="num-col fw-semibold"><?= rupiah($t['biaya']) ?></td>
@@ -77,7 +79,7 @@ require __DIR__ . '/inc/header.php';
         <td class="text-nowrap"><?= tgl_pendek($t['tgl_bayar']) ?><div class="sub"><?= e($t['pembayar']) ?></div></td>
         <td><span class="fw-medium"><?= e($t['uraian']) ?></span><div class="sub"><?= e($t['no_bukti']) ?> · <?= e($t['pos_nama']) ?></div></td>
         <td class="small"><?= e($t['vendor']) ?><div class="sub"><?= e($t['rekening_bayar']) ?></div></td>
-        <td class="num-col fw-semibold"><?= rupiah($t['nominal_bayar'] ?? $t['biaya']) ?><div><?= chip_bayar($t) ?><?= $t['sk_tulis'] === 'gagal' ? ' <span class="status bad" title="' . e($t['sk_tulis_pesan']) . '">belum terkirim ke SIKENDALI</span>' : '' ?></div></td>
+        <td class="num-col fw-semibold"><?= rupiah($t['nominal_bayar'] ?? $t['biaya']) ?><div><?= chip_bayar($t) ?><?= $t['sk_tulis'] === 'gagal' ? ' <span class="status bad" title="' . e($t['sk_tulis_pesan']) . '">belum terkirim ke ' . e(sistem_asal($t['sumber']) ?? 'sistem asal') . '</span>' : '' ?></div></td>
         <td class="small"><?= e($t['metode_bayar']) ?></td>
         <td><?= $t['n_bukti'] ? '<span class="chip"><i class="bi bi-paperclip"></i>' . $t['n_bukti'] . ' file</span>' : '<span class="status bad">belum ada</span>' ?></td>
         <td class="text-end"><a href="bayar.php?id=<?= $t['id'] ?>" class="btn btn-sm btn-light">Lihat</a></td>

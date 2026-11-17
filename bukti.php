@@ -1,11 +1,11 @@
 <?php
-// Bukti bayar yang bisa dibuka dari SIKENDALI tanpa login SISMENKEU.
+// Bukti bayar yang bisa dibuka dari SIKENDALI / SIPROYEK tanpa login SISMENKEU.
 // Tautan ditandatangani (APP_SECRET), jadi hanya bisa dibuka lewat link yang dikirim SISMENKEU ke PO terkait.
 require_once __DIR__ . '/inc/helpers.php';
 require_once __DIR__ . '/inc/sikendali.php';
 $tid = (int)($_GET['t'] ?? 0);
 if (!$tid || !defined('APP_SECRET') || !APP_SECRET || !hash_equals(bukti_kunci($tid), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Tautan bukti tidak valid.'); }
-$t = row("SELECT no_bukti, uraian, vendor, tgl_bayar, nominal_bayar, metode_bayar, status_bayar FROM transaksi WHERE id = ? AND sumber = 'sk_pengajuan'", [$tid]);
+$t = row("SELECT no_bukti, uraian, vendor, tgl_bayar, nominal_bayar, metode_bayar, status_bayar FROM transaksi WHERE id = ? AND sumber IN ('sk_pengajuan', 'sp_dana')", [$tid]);
 if (!$t || $t['status_bayar'] !== 'dibayar') { http_response_code(404); exit('Bukti tidak ditemukan atau pembayaran sudah dibatalkan.'); }
 $files = lampiran_ref('bayar', $tid);
 if (isset($_GET['f'])) {

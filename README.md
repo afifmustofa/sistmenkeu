@@ -17,6 +17,7 @@ Aplikasi web PHP/MySQL untuk **Finance Operasional HYR Leadership Institute**, p
 | **Catat Pengeluaran** | Input banyak baris sekaligus; biaya otomatis = qty × harga × %; lampiran nota |
 | **Tagihan Bersama** | Gas, listrik, internet diinput sekali lalu dibagi otomatis (mis. Dapur 60% – Laundry 40%). Bisa salin dari bulan lalu |
 | **Tarik SIKENDALI** | Pengajuan dana yang disetujui (pakai angka realisasi bila sudah dikonfirmasi) + belanja kas kecil Dapur/Laundry. Tidak dobel, ikut berubah bila data SIKENDALI berubah |
+| **Tarik SIPROYEK** | Pengajuan dana proyek yang disetujui Manajer/Direktur di SIPROYEK masuk antrean Pembayaran, dicatat ke akun yang dipetakan per proyek (kelompok biaya jadi sub-kelompok). Setelah dibayar, status "Dibayar", tanggal, referensi, dan tautan bukti bayar ditulis balik ke SIPROYEK; dibatalkan = kembali "Disetujui". Pengajuan yang ditandai dibayar langsung di SIPROYEK ikut tercatat lunas. Butuh hak SELECT pada database SIPROYEK, UPDATE pada `funds`, INSERT pada `fund_logs` |
 | **Rekap Bulanan** | Pengganti sheet MASTER: per pos → kelompok → akun, vs bulan lalu & anggaran, biaya per siswa, **tutup buku** |
 | **Laporan per Pos** | Pengganti sheet LM_…: rincian A, B, C… per akun dengan sub-kelompok & subtotal |
 | **Tren & Perbandingan** | 3/6/12 bulan per pos atau per akun |

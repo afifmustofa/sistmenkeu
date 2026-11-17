@@ -22,6 +22,15 @@ define('SK_DB_USER', '');
 define('SK_DB_PASS', '');
 define('SK_URL', 'https://kendali.kelolahyrschools.com/');   // alamat SIKENDALI untuk tautan "lihat di SIKENDALI"
 
+// --- Sambungan ke SIPROYEK (pengajuan dana proyek yang disetujui masuk antrean Pembayaran) ---
+// User database SISMENKEU perlu hak: SELECT (semua tabel SIPROYEK), UPDATE pada tabel funds, INSERT pada fund_logs.
+// Kosongkan SP_DB_NAME bila belum ingin disambungkan.
+define('SP_DB_HOST', 'localhost');
+define('SP_DB_NAME', '');                  // contoh: cpaneluser_siproyek
+define('SP_DB_USER', '');
+define('SP_DB_PASS', '');
+define('SP_URL', 'https://siproyek.kelolahyrschools.com/');   // alamat SIPROYEK untuk tautan "lihat di SIPROYEK"
+
 // ---------- Identitas ----------
 define('APP_NAME',    'SISMENKEU');
 define('APP_TAGLINE', 'Sistem Manajemen Keuangan');

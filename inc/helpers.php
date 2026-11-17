@@ -18,6 +18,7 @@ const SUMBER = [
     'tagihan'      => ['Tagihan bersama', 'info', 'bi-diagram-3'],
     'sk_pengajuan' => ['SIKENDALI · Pengajuan dana', 'ok', 'bi-link-45deg'],
     'sk_kas'       => ['SIKENDALI · Kas kecil', 'ok', 'bi-link-45deg'],
+    'sp_dana'      => ['SIPROYEK · Pengajuan dana', 'ok', 'bi-link-45deg'],
     'gaji'         => ['Sistem Slip Gaji', 'ok', 'bi-people'],
 ];
 const JENIS_POS = ['rutin' => 'Rutin bulanan', 'kegiatan' => 'Kegiatan / acara'];
@@ -245,9 +246,20 @@ function riwayat(int $id, string $aksi, ?array $lama, ?array $baru = null): void
 function belum_dibayar(): array {
     return ['n' => (int)val("SELECT COUNT(*) FROM transaksi WHERE status_bayar = 'belum'"), 'total' => (float)val("SELECT COALESCE(SUM(biaya),0) FROM transaksi WHERE status_bayar = 'belum'")];
 }
+/** Sumber yang pembayarannya dipegang Finance lewat menu Pembayaran (pengajuan dana dari sistem lain). */
+const SUMBER_BAYAR = ['sk_pengajuan', 'sp_dana'];
+const SUMBER_SISTEM = ['sk_pengajuan' => 'SIKENDALI', 'sk_kas' => 'SIKENDALI', 'sp_dana' => 'SIPROYEK'];
+function sistem_asal(?string $sumber): ?string { return SUMBER_SISTEM[(string)$sumber] ?? null; }
+/** Tautan "lihat di sistem asal" untuk transaksi dari SIKENDALI / SIPROYEK. */
+function url_asal(array $t): ?string {
+    $r = (string)$t['sumber_ref'];
+    if ($t['sumber'] === 'sp_dana') return sp_url('dana.php?id=' . substr($r, 5));
+    if (str_starts_with((string)$t['sumber'], 'sk_')) return sk_url(str_starts_with($r, 'peng:') ? 'pengajuan_view.php?id=' . substr($r, 5) : 'stok_dokumen.php?id=' . substr($r, 4));
+    return null;
+}
 function chip_bayar(array $t): string {
     if (($t['status_bayar'] ?? 'dibayar') === 'belum') return '<span class="status warn">belum dibayar</span>';
-    if ($t['sumber'] !== 'sk_pengajuan') return '';
+    if (!in_array($t['sumber'], SUMBER_BAYAR, true)) return '';
     if (($t['metode_bayar'] ?? '') === 'Tunai' && !str_contains((string)($t['catatan_bayar'] ?? ''), 'Cash ')) return '<span class="status ok" title="Uang cash sudah diserahkan ke Procurement">cash diserahkan</span>';
     $sel = $t['nominal_bayar'] !== null ? (float)$t['nominal_bayar'] - (float)$t['biaya'] : 0;
     return '<span class="status ok" title="Dibayar ' . e(tgl($t['tgl_bayar'])) . '">lunas</span>' . (abs($sel) > 0.5 ? ' <span class="status bad" title="Nominal dibayar berbeda dengan nominal pengajuan">selisih ' . rupiah($sel) . '</span>' : '');
@@ -314,6 +326,7 @@ function salam(): string {
 
 require_once __DIR__ . '/laporan.php';
 require_once __DIR__ . '/sikendali.php';
+require_once __DIR__ . '/siproyek.php';
 require_once __DIR__ . '/notif.php';
 // Rumus gaji SIGAJI (Take Home Pay = Pengajuan Dana). Nama file sengaja beda dari gaji.php di folder utama agar tidak tertukar saat diunggah.
 require_once __DIR__ . (is_file(__DIR__ . '/sigaji.php') ? '/sigaji.php' : '/gaji.php');
