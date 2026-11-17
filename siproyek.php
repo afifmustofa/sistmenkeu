@@ -70,6 +70,26 @@ $baris = function (array $k, string $status, string $catatan = '') use ($akunAll
       <li>Di <code>config.php</code> isi <code>SP_DB_NAME</code> (nama database SIPROYEK), <code>SP_DB_USER</code> dan <code>SP_DB_PASS</code> (user SISMENKEU), serta <code>SP_URL</code> (alamat SIPROYEK). Contohnya ada di <code>config.example.php</code>.</li>
       <li>Muat ulang halaman ini, lalu atur akun tujuan untuk tiap proyek.</li>
     </ol>
+    <?php
+      // Pemeriksaan: apakah baris SP_DB_NAME benar-benar ada di config.php yang dibaca sistem ini
+      $cfgPath = realpath(__DIR__ . '/config.php'); $cfgIsi = $cfgPath ? (string)@file_get_contents($cfgPath) : '';
+      $adaBaris = (bool)preg_match("/^\s*define\(\s*['\"]SP_DB_NAME['\"]\s*,\s*['\"]([^'\"]*)['\"]/m", $cfgIsi, $mm);
+      $nilaiFile = $adaBaris ? $mm[1] : null;
+      if ($adaBaris && $nilaiFile !== '' && function_exists('opcache_invalidate')) @opcache_invalidate($cfgPath, true);
+    ?>
+    <div class="panel-soft small mt-3">
+      <b>Hasil pemeriksaan config.php</b>
+      <ul class="mb-0 mt-1">
+        <li>File yang dibaca sistem: <code><?= e(is_admin() ? ($cfgPath ?: 'config.php tidak ditemukan') : 'config.php di folder utama SISMENKEU') ?></code></li>
+        <?php if (!$adaBaris): ?>
+          <li class="text-danger">Baris <code>define('SP_DB_NAME', ...)</code> <b>tidak ada</b> di file itu. Kemungkinan baris SP_DB_... ditambahkan ke <code>config.example.php</code>, atau ke config.php di folder lain. Tambahkan 5 baris SP_DB_HOST, SP_DB_NAME, SP_DB_USER, SP_DB_PASS, SP_URL ke file di atas.</li>
+        <?php elseif ($nilaiFile === ''): ?>
+          <li class="text-danger">Baris SP_DB_NAME ada, tetapi isinya masih kosong (<code>''</code>). Isi dengan nama database SIPROYEK, mis. <code>kelr6491_siproyek</code>.</li>
+        <?php else: ?>
+          <li>Baris SP_DB_NAME ada dan berisi <code><?= e($nilaiFile) ?></code>, tetapi belum terbaca oleh PHP. Biasanya karena cache server (OPcache). Tunggu 1–2 menit lalu muat ulang; bila tetap, pastikan baris itu tidak berada setelah baris lain yang sudah mendefinisikan SP_DB_NAME kosong, dan tidak di dalam komentar.</li>
+        <?php endif; ?>
+      </ul>
+    </div>
   </div></div>
 <?php elseif (!$db || $galat): ?>
   <div class="alert alert-danger"><b><?= $galat ? 'Struktur database SIPROYEK tidak dikenali.' : 'Gagal tersambung ke database SIPROYEK.' ?></b> Periksa SP_DB_NAME / SP_DB_USER / SP_DB_PASS di config.php dan pastikan user punya hak SELECT pada database SIPROYEK.<?php if (is_admin() && ($g = $galat ?: ($GLOBALS['sp_galat'] ?? ''))): ?><div class="small mt-1"><code><?= e($g) ?></code></div><?php endif; ?></div>
